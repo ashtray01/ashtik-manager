@@ -347,7 +347,7 @@ export interface UpdateHistoryRow {
   message: string
 }
 
-export interface Dependency extends Device {}
+export type Dependency = Device
 
 export interface Preview {
   fingerprint: string

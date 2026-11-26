@@ -10,7 +10,6 @@ import {
   Database,
   Activity,
   Trash2,
-  Download,
   ShieldAlert,
   TriangleAlert,
 } from '@lucide/vue'
@@ -30,8 +29,8 @@ import SettingsTab from '@/components/device/SettingsTab.vue'
 import { api, ApiError } from '@/lib/api'
 import { realtime } from '@/lib/ws'
 import { useToasts, errorMessage } from '@/stores/toasts'
-import { formatDate, formatRelative, formatUptime } from '@/lib/format'
-import type { DeviceDetail, DeviceRow, Group, Snapshot, Tag } from '@/lib/types'
+import { formatUptime } from '@/lib/format'
+import type { DeviceDetail, Group, Snapshot, Tag } from '@/lib/types'
 
 const route = useRoute()
 const router = useRouter()

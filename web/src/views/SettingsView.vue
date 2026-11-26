@@ -13,7 +13,6 @@ import {
   Info,
 } from '@lucide/vue'
 import ChannelEditor from '@/components/ChannelEditor.vue'
-import BaseModal from '@/components/BaseModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { api } from '@/lib/api'
 import { useToasts, errorMessage } from '@/stores/toasts'
@@ -86,10 +85,6 @@ function toggleWeekday(day: number) {
   if (set.has(day)) set.delete(day)
   else set.add(day)
   values['updates.allowed_weekdays'] = [...set].sort((a, b) => a - b).join(',')
-}
-
-function eventValue(event: Event): string {
-  return (event.target as HTMLInputElement).value
 }
 
 async function loadSettings() {

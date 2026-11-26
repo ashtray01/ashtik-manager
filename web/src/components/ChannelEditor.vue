@@ -151,17 +151,6 @@ function buildConfig(): Record<string, unknown> | null {
   return config
 }
 
-function payload(): Record<string, unknown> {
-  return {
-    kind: kind.value,
-    name: name.value.trim() || kind.value,
-    enabled: enabled.value,
-    min_level: minLevel.value,
-    events: events.value,
-    config: buildConfig() ?? {},
-  }
-}
-
 async function save() {
   if (!name.value.trim()) {
     error.value = t('common.required')

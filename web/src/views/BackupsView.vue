@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RefreshCw, Database, Download, RotateCcw, Trash2, HardDrive, ShieldAlert } from '@lucide/vue'
+import { RefreshCw, Database, Download, RotateCcw, Trash2, HardDrive } from '@lucide/vue'
 import BaseModal from '@/components/BaseModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { api } from '@/lib/api'
