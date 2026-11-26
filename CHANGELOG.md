@@ -76,6 +76,19 @@ hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
 - `make vulncheck` and `make secrets` reproduce the release security checks
   locally.
 
+### Fixed
+
+Found by the tests written for the beta, before any release:
+
+- A completed backup was stored with an empty `result`, so volume accounting,
+  the retention policy and the dashboard did not see it.
+- Interfaces that report no counters (RouterOS omits `rx-byte` and friends for
+  some types) failed the `NOT NULL` constraint, which rolled back the whole
+  interface list for that poll.
+- A webhook secret entered in the channel editor was saved as `secret` while the
+  sender reads `hmac_secret`, so the delivery went out unsigned. Existing
+  configurations are migrated on save.
+
 ### Known limitations
 
 - RouterOS cannot be pinned to an exact version through the native mechanism.

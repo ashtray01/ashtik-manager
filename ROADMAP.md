@@ -131,6 +131,12 @@ Legend: `[x]` done and tested · `[~]` implemented, needs hardware confirmation 
 - [x] README (EN/RU), architecture, install, upgrade, recovery, HTTP risk, RouterOS
       notes, security, contributing, changelog
 - [x] Issue and pull request templates
+- [x] Security review with reproducible dependency and secret checks
+      (`docs/security-review.md`, `make vulncheck`, `make secrets`)
+- [x] Scenario tests for the specification list, including insufficient disk
+      space, backup failure, changed available version, counter-less interfaces,
+      one update at a time, host key approval, duplicate suppression and webhook
+      signing (`docs/testing.md`)
 - [ ] Hardware verification pass across the lab fleet
 - [ ] ARM64 image verified on an ARM host
 - [ ] Public release and repository publication (requires owner approval)
