@@ -31,7 +31,7 @@ SQLite + встроенный Vue 3 SPA. Единственный админис
 | Документация (README, ARCHITECTURE, ROADMAP, SECURITY, CONTRIBUTING, CHANGELOG, docs/) | готово |
 | Тесты фронтенда (vitest), интеграционные и WebSocket-тесты | готово |
 | Финальная проверка безопасности | готово, см. `docs/security-review.md` |
-| Сценарные тесты из ТЗ | готово, см. `docs/testing.md` (119 тестов Go + 19 vitest) |
+| Сценарные тесты из ТЗ | готово, см. `docs/testing.md` (119 тестов Go + 26 vitest) |
 | Найденные тестами дефекты | исправлены (result бэкапа, счётчики неисправных интерфейсов, HMAC webhook) |
 | Проверка на физическом MikroTik, ARM64, публикация | **за владельцем** |
 

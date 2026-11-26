@@ -88,6 +88,19 @@ Found by the tests written for the beta, before any release:
 - A webhook secret entered in the channel editor was saved as `secret` while the
   sender reads `hmac_secret`, so the delivery went out unsigned. Existing
   configurations are migrated on save.
+- The device page crashed with `Cannot read properties of undefined` on any
+  device that had not been polled yet: the metrics endpoint wraps the series
+  with the interfaces that have history and the overview read the envelope as
+  the series. The overview and interface tabs now unpack it and tolerate a
+  missing points array.
+- The save button in the device form stayed disabled until a connection test had
+  succeeded, with no explanation, and required fields were never highlighted.
+  The button is now always clickable: validation names what is missing and marks
+  the field. A router that is unreachable right now can be recorded through an
+  explicit "add without verification" option, which saves it with monitoring off
+  and no approved host key.
+- The updates tab asked for a nonexistent `updates.actual` key (a console error
+  on every render) and showed the policy channel under the device-channel label.
 
 ### Known limitations
 
