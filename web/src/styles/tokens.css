@@ -1,0 +1,101 @@
+/* Design tokens. Light and dark themes share one semantic palette. */
+:root {
+  color-scheme: light;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+
+  --sidebar-w: 210px;
+  --sidebar-w-collapsed: 52px;
+  --topbar-h: 48px;
+  --table-row: 36px;
+  --control-h: 32px;
+
+  --bg: #f4f5f7;
+  --bg-elev: #eceef1;
+  --panel: #ffffff;
+  --panel-2: #f7f8fa;
+  --panel-3: #eef0f3;
+  --border: #dde1e6;
+  --border-strong: #c7cdd5;
+  --text: #1c2229;
+  --text-2: #4c5661;
+  --text-3: #7a848f;
+
+  --accent: #2f6feb;
+  --accent-hover: #255cc7;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6efff;
+
+  --success: #178a4c;
+  --success-soft: #e2f5ea;
+  --warning: #b36a00;
+  --warning-soft: #fdf0dc;
+  --danger: #c33131;
+  --danger-soft: #fce8e8;
+  --info: #2f6feb;
+  --info-soft: #e6efff;
+  --neutral: #6b7480;
+  --neutral-soft: #eceef1;
+
+  --focus: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+
+  --shadow-pop: 0 8px 24px rgba(18, 24, 32, 0.14);
+  --shadow-card: 0 1px 2px rgba(18, 24, 32, 0.05);
+
+  --transition: 150ms ease;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #141619;
+  --bg-elev: #191c20;
+  --panel: #1d2126;
+  --panel-2: #22272d;
+  --panel-3: #272d34;
+  --border: #2e343c;
+  --border-strong: #3b434d;
+  --text: #e7eaee;
+  --text-2: #aab3bd;
+  --text-3: #7d8792;
+
+  --accent: #5c8ff5;
+  --accent-hover: #7aa4f7;
+  --accent-fg: #0f1216;
+  --accent-soft: #1e2a40;
+
+  --success: #45c07d;
+  --success-soft: #16291f;
+  --warning: #e0a13a;
+  --warning-soft: #2e2516;
+  --danger: #ef6b6b;
+  --danger-soft: #331b1c;
+  --info: #6d9cf7;
+  --info-soft: #1c2739;
+  --neutral: #9aa4af;
+  --neutral-soft: #262c33;
+
+  --focus: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+}

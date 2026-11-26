@@ -1,0 +1,40 @@
+{
+  "name": "ashtik-manager-web",
+  "private": true,
+  "version": "0.1.0-beta.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "echarts": "6.1.0",
+    "@lucide/vue": "1.81.0",
+    "pinia": "3.0.4",
+    "vue": "3.5.46",
+    "vue-i18n": "11.4.24",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.15.0",
+    "@types/node": "24.10.1",
+    "@vitejs/plugin-vue": "6.0.11",
+    "@vue/eslint-config-typescript": "14.9.0",
+    "@vue/test-utils": "2.6.0",
+    "eslint": "10.15.0",
+    "eslint-plugin-vue": "10.12.1",
+    "jsdom": "31.0.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "7.3.8",
+    "vitest": "4.1.12",
+    "vue-tsc": "3.3.14"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
