@@ -36,7 +36,9 @@ export function formatBytes(value?: number | null): string {
 export function formatBitrate(bps?: number | null): string {
   if (bps === null || bps === undefined || Number.isNaN(bps)) return NA
   if (bps < 1000) return `${formatNumber(bps, 0)} bps`
-  return `${formatNumber(bps / 1e6, bps >= 1e9 ? 1 : 2)} Mbps`
+  if (bps < 1e6) return `${formatNumber(bps / 1e3, 1)} kbps`
+  if (bps < 1e9) return `${formatNumber(bps / 1e6, 2)} Mbps`
+  return `${formatNumber(bps / 1e9, 2)} Gbps`
 }
 
 export function formatPercent(value?: number | null, digits = 0): string {
