@@ -325,4 +325,3 @@ func TestInterfaceListingReflectsTheDevice(t *testing.T) {
 		t.Fatalf("interfaces after removal = %+v, want only bridge1", list)
 	}
 }
-
