@@ -1,0 +1,46 @@
+# Build output
+/bin/
+/dist/
+/ashtik
+/ashtik-*
+*.test
+*.out
+coverage.*
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+web/*.tsbuildinfo
+# The built SPA is produced by `make web` / the Docker image; only the
+# placeholder that keeps `go:embed` valid is tracked.
+/webassets/dist/*
+!/webassets/dist/.gitkeep
+
+# Runtime data (never commit)
+/data/
+/backups/
+/secrets/
+*.db
+*.db-wal
+*.db-shm
+*.backup
+*.rsc
+*.token
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test/temporary artifacts
+tests/tmp/
+tmp/
