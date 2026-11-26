@@ -1,0 +1,88 @@
+# AshTik Manager — production compose file.
+#
+#   cp .env.example .env      # set ASHTIK_SETUP_TOKEN and review the rest
+#   docker compose up -d
+#   docker compose logs -f
+#
+# The whole application lives in a single container: SQLite, the job engine,
+# the SSH poller and the embedded web UI. Three volumes keep state outside the
+# container, and the master key lives in its own volume so a database copy is
+# never enough to decrypt stored credentials.
+
+name: ashtik
+
+services:
+  ashtik:
+    image: ghcr.io/ashtik/ashtik-manager:${ASHTIK_VERSION:-0.1.0-beta.1}
+    build:
+      context: .
+      args:
+        VERSION: ${ASHTIK_VERSION:-0.1.0-beta.1}
+    container_name: ashtik-manager
+    restart: unless-stopped
+
+    # Bind address is configurable: use 127.0.0.1 when a reverse proxy sits in
+    # front, or the LAN/VPN address of the host otherwise. Never publish this
+    # port to the internet.
+    ports:
+      - "${ASHTIK_BIND_ADDR:-0.0.0.0}:${ASHTIK_PORT:-8080}:8080"
+
+    env_file:
+      - .env
+    environment:
+      ASHTIK_ADDR: ":8080"
+      ASHTIK_DATA_DIR: /data
+      ASHTIK_BACKUPS_DIR: /backups
+      ASHTIK_SECRETS_DIR: /secrets
+      ASHTIK_DB_PATH: /data/ashtik.db
+      ASHTIK_MASTER_KEY_FILE: /secrets/master.key
+      ASHTIK_SETUP_TOKEN_FILE: /data/setup.token
+      TZ: ${ASHTIK_TZ:-UTC}
+
+    volumes:
+      - ashtik-data:/data
+      - ashtik-backups:/backups
+      - ashtik-secrets:/secrets
+
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ashtik", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+    # Graceful shutdown: the app flushes pending metric batches and stops the
+    # job engine on SIGTERM before the grace period ends.
+    stop_grace_period: 30s
+
+    # Hardening: no shell inside the container needs extra privileges, the root
+    # filesystem stays read-only and everything writable is an explicit volume
+    # or tmpfs.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "10001:10001"
+
+    # Unprivileged ICMP echo: the container opens an ICMP datagram socket, so
+    # no capability is needed — only the kernel's ping group range. Remove this
+    # block (or set ASHTIK_ICMP=false) where the host forbids the sysctl; the UI
+    # then reports ICMP as unavailable and keeps monitoring over SSH.
+    sysctls:
+      net.ipv4.ping_group_range: "10001 10001"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  ashtik-data:
+  ashtik-backups:
+  ashtik-secrets:
+    # The master key lives here. Back it up separately from the database and
+    # never commit it: without it the stored passwords cannot be decrypted.

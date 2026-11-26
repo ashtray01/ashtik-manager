@@ -1,0 +1,31 @@
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+# Runtime data and secrets never belong in a build context
+data
+backups
+secrets
+*.db
+*.db-wal
+*.db-shm
+*.token
+*.log
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies and previous build output
+web/node_modules
+web/dist
+web/.vite
+web/*.tsbuildinfo
+webassets/dist/assets
+webassets/dist/index.html
+
+# Local tooling
+bin
+tmp
+tests/tmp
