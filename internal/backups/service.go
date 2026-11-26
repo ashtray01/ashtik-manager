@@ -292,6 +292,9 @@ func (s *Service) createWithProgress(ctx context.Context, deviceID, reason, jobI
 	result.SHA256 = bSHA
 	result.SnapshotID = snapshotIDForJSON
 	result.SnapshotSize = int64(len(content))
+	// The row is inserted below with an explicit result column, so the success
+	// marker has to be set here: the column default is never applied.
+	result.Result = "success"
 
 	meta := metadata{
 		DeviceID: d.ID, DeviceName: d.Name, Host: d.Host, Identity: info.Identity,
