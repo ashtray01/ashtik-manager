@@ -19,7 +19,7 @@ const loading = ref(false)
 const error = ref('')
 
 function points(key: keyof InterfacePoint): Array<[number, number | null]> {
-  const list = selected.value ? series.value?.interfaces?.[selected.value] ?? [] : []
+  const list = selected.value ? (series.value?.interfaces?.[selected.value] ?? []) : []
   return list.map((p) => [p.ts * 1000, p[key] === null || p[key] === undefined ? null : Number(p[key])])
 }
 
@@ -28,7 +28,12 @@ const hasHistory = computed(() => Boolean(selected.value && series.value?.interf
 async function load() {
   loading.value = true
   try {
-    series.value = await api<MetricSeries>(`/devices/${props.deviceID}/metrics?range=${range.value}`)
+    // The endpoint wraps the series with the list of interfaces that have
+    // stored history.
+    const data = await api<{ series: MetricSeries }>(
+      `/devices/${props.deviceID}/metrics?range=${range.value}`,
+    )
+    series.value = data.series ?? null
     error.value = ''
   } catch (err) {
     error.value = errorMessage(err)

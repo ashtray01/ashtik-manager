@@ -27,7 +27,7 @@ function mapPoints(points: MetricPoint[], key: NumericKey): Point[] {
 
 function ramPoints(): Point[] {
   if (!series.value) return []
-  return series.value.points.map((p) => {
+  return (series.value.points ?? []).map((p) => {
     const r = ratio(p.ram_used, p.ram_total)
     return [p.ts * 1000, r === null ? null : r]
   })
@@ -58,7 +58,12 @@ const diskLive = computed(() => ratio(props.metrics?.disk_used, props.metrics?.d
 async function load() {
   loading.value = true
   try {
-    series.value = await api<MetricSeries>(`/devices/${props.deviceID}/metrics?range=${range.value}`)
+    // The endpoint returns the series together with the interfaces that have
+    // history, so the whole envelope has to be unpacked.
+    const data = await api<{ series: MetricSeries; available_interfaces: string[] }>(
+      `/devices/${props.deviceID}/metrics?range=${range.value}`,
+    )
+    series.value = data.series ?? null
     error.value = ''
   } catch (err) {
     error.value = errorMessage(err)
@@ -144,7 +149,7 @@ function meterClass(value: number | null): string {
     </div>
 
     <div v-if="error" class="notice danger">{{ error }}</div>
-    <div v-if="!series?.points.length && !loading" class="empty panel">{{ t('device.noMetrics') }}</div>
+    <div v-if="!series?.points?.length && !loading" class="empty panel">{{ t('device.noMetrics') }}</div>
 
     <div v-else class="chart-grid">
       <section class="panel chart-card">
@@ -154,7 +159,7 @@ function meterClass(value: number | null): string {
         </div>
       </section>
       <section class="panel chart-card">
-        <div class="panel-head"><span class="panel-title">{{ t('device.ramUsage') }}</span><span class="spacer" /><span class="dim xs">{{ formatBytes(series?.points[series.points.length - 1]?.ram_total) }}</span></div>
+        <div class="panel-head"><span class="panel-title">{{ t('device.ramUsage') }}</span><span class="spacer" /><span class="dim xs">{{ formatBytes(series?.points?.[(series?.points?.length ?? 0) - 1]?.ram_total) }}</span></div>
         <div class="panel-body">
           <MetricChart :series="[{ name: t('device.ramUsage'), data: ramPoints(), area: true }]" unit="percent" :y-max="100" :show-legend="false" />
         </div>
