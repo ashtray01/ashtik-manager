@@ -142,6 +142,23 @@ func IsKnown(key string) bool {
 	return ok
 }
 
+// internalKeys are stored in the settings table but are not part of the
+// editable configuration: the application writes them for its own use. They
+// must never be returned to a client, and a client that sends one back must not
+// turn a save into an error.
+var internalKeys = map[string]struct{}{
+	// crypto.verifier lets the application detect a master key that does not
+	// belong to this database.
+	"crypto.verifier": {},
+}
+
+// IsInternal reports whether the key is server-side state kept with the
+// settings rather than a setting an administrator may edit.
+func IsInternal(key string) bool {
+	_, ok := internalKeys[key]
+	return ok
+}
+
 // Get returns the current value of a setting.
 func (s *Service) Get(key string) string {
 	s.mu.RLock()
@@ -190,6 +207,9 @@ func (s *Service) All() map[string]string {
 	defer s.mu.RUnlock()
 	out := make(map[string]string, len(s.all))
 	for k, v := range s.all {
+		if IsInternal(k) {
+			continue
+		}
 		out[k] = v
 	}
 	return out
@@ -330,6 +350,11 @@ func (s *Service) SetMany(ctx context.Context, values map[string]string) error {
 	}
 	clean := make(map[string]string, len(values))
 	for k, v := range values {
+		// A client that still holds a value the server keeps for itself (an
+		// older page or an exported file) must not fail the whole save.
+		if IsInternal(k) {
+			continue
+		}
 		v = strings.TrimSpace(v)
 		if err := Validate(k, v); err != nil {
 			return err
