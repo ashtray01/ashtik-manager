@@ -31,8 +31,11 @@ services:
     ports:
       - "${ASHTIK_BIND_ADDR:-0.0.0.0}:${ASHTIK_PORT:-8080}:8080"
 
+    # Optional: without a .env the defaults below are used and the app writes a
+    # one-time setup token to the data volume.
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       ASHTIK_ADDR: ":8080"
       ASHTIK_DATA_DIR: /data
