@@ -1,7 +1,7 @@
 # HANDOFF — AshTik Manager
 
 Точка передачи контекста между сессиями разработки. Обновляется по мере продвижения.
-Последнее обновление: 2026-11-26 (сессия 3, продолжение после OOM).
+Последнее обновление: 2026-11-26 (сессия 4, продолжение после OOM).
 
 ## Что это
 
@@ -25,19 +25,24 @@ SQLite + встроенный Vue 3 SPA. Единственный админис
 | updates (политики, очередь, preflight, установка, RouterBOOT) | готово |
 | notifications (центр, SMTP, Telegram, Webhook) | готово |
 | server (REST, WebSocket, статика, безопасность) | готово |
-| web UI (Vue 3, RU/EN, темы, все страницы) | typecheck + build чисто |
-| Docker / compose / Makefile / .env.example | **не сделано** |
-| CI (GitHub Actions), release workflow | **не сделано** |
-| Документация (README, ARCHITECTURE, ROADMAP, SECURITY, CONTRIBUTING, CHANGELOG) | **не сделано** |
-| E2E-тесты, node unit-тесты фронтенда | **не сделано** |
+| web UI (Vue 3, RU/EN, темы, все страницы) | typecheck + build + 19 тестов чисто |
+| Docker / compose / Makefile / .env.example | готово, образ собран и запущен |
+| CI (GitHub Actions), release workflow | готово |
+| Документация (README, ARCHITECTURE, ROADMAP, SECURITY, CONTRIBUTING, CHANGELOG, docs/) | готово |
+| Тесты фронтенда (vitest), интеграционные и WebSocket-тесты | готово |
+| Финальная проверка безопасности | готово, см. `docs/security-review.md` |
+| Проверка на физическом MikroTik, ARM64, публикация | **за владельцем** |
 
 ## Проверки, которые уже проходят
 
 ```bash
-GOFLAGS=-p=1 go test ./...            # все пакеты ok
-cd web && npx vue-tsc --noEmit        # 0 ошибок
-cd web && npm run build               # dist в webassets/dist
-go build -o /tmp/ashtik ./cmd/ashtik  # бинарник со встроенным SPA
+GOFLAGS=-p=2 go test ./...                    # 12 пакетов ok
+GOFLAGS=-p=2 go test -race ./...              # без гонок
+cd web && npm run typecheck                   # 0 ошибок
+cd web && npm run test                        # 19 тестов, 3 файла
+cd web && npm run build                       # dist в webassets/dist
+make vulncheck                                # No vulnerabilities found
+make secrets                                  # секретов нет
 ```
 
 Ручной smoke-тест (выполнен): `/healthz` 200, `/api/setup/status` → required,
@@ -50,21 +55,20 @@ WS без cookie → 401, SPA и deep-link отдаются, `/etc/passwd` че�
 - Хост рассчитан на 4 ГБ RAM, ранее OOM-killer убивал сборку. Использовать
   `GOFLAGS=-p=2` (или `-p=1`) и `NODE_OPTIONS=--max-old-space-size=2560`.
   Не запускать `go test ./...` и `npm run build` одновременно.
+  `govulncheck` в source-режиме не помещается в память — использовать
+  `make vulncheck` (binary-режим).
 - Node/npm/Go ставятся локально в контейнер разработки, в репозитории их нет.
-- Docker доступен, но образ ещё не собирался.
+- Docker доступен, образ собирается (`make docker`).
 
 ## Следующие шаги (в порядке приоритета)
 
-1. Dockerfile (multi-stage, non-root, distroless/scratch-like), compose.yaml,
-   Makefile, .env.example.
-2. Проверка работы контейнера: setup → логин → dashboard, сохранение данных в volume.
-3. Документация: README.md, README.ru.md, ARCHITECTURE.md, ROADMAP.md,
-   SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, docs/ (установка, обновление,
-   аварийное восстановление, эксплуатация по HTTP).
-4. CI: go test/vet/lint/govulncheck, web lint/typecheck/test/build,
-   docker build, secret scan; release workflow в GHCR по тегу.
-5. Фронтенд: unit-тесты (vitest) для format/traffic/store, базовый E2E.
-6. Финальная проверка безопасности и чек-лист beta-релиза.
+1. Прогнать приложение на реальном MikroTik RouterOS 7 в порядке возрастания
+   риска: проверка host key → информация об устройстве → метрики интерфейсов →
+   проверка обновлений → backup и скачивание → RouterBOOT → restore → reboot.
+   Расхождения парсеров фиксировать в `docs/routeros-notes.md` и в фикстурах.
+2. Проверить образ на arm64 и включить платформу в release workflow.
+3. Дополнить фикстуры результатами с реального оборудования.
+4. Публикация репозитория и тега v0.1.0-beta.1 — только с разрешения владельца.
 
 ## Ключевые архитектурные решения
 
@@ -89,14 +93,31 @@ WS без cookie → 401, SPA и deep-link отдаются, `/etc/passwd` че�
 ## Полезные команды
 
 ```bash
-# dev-запуск с локальными каталогами
+# dev-запуск с локальными каталогами (конфигурация только через env)
 ASHTIK_DATA_DIR=/tmp/at/data ASHTIK_SECRETS_DIR=/tmp/at/secrets \
 ASHTIK_BACKUPS_DIR=/tmp/at/backups ASHTIK_ADDR=127.0.0.1:18080 \
-ASHTIK_ICMP=false /tmp/ashtik serve
+ASHTIK_ICMP=false ./bin/ashtik serve
 
 # одноразовый setup-токен (если файл потерян)
-/tmp/ashtik admin setup-token --data-dir /tmp/at/data
+ASHTIK_DATA_DIR=/tmp/at/data ./bin/ashtik admin setup-token
 
-# сброс пароля администратора
-/tmp/ashtik admin reset-password --username admin --data-dir /tmp/at/data
+# сброс пароля администратора (пароль спросят на терминале)
+ASHTIK_DATA_DIR=/tmp/at/data ./bin/ashtik admin reset-password --username admin
+
+# бэкап живой SQLite (корректно учитывает WAL)
+ASHTIK_DATA_DIR=/tmp/at/data ./bin/ashtik db backup --out /tmp/at/ashtik.db
+
+# плановая ротация мастер-ключа (файл с новым 32-байтным ключом)
+ASHTIK_DATA_DIR=/tmp/at/data ASHTIK_SECRETS_DIR=/tmp/at/secrets \
+  ./bin/ashtik crypto rotate-key --new-key-file /tmp/new-master.key
+
+# контейнер
+make docker && docker compose up -d && docker compose logs -f
 ```
+
+## Definition of done для beta
+
+Все пункты из раздела «Критерии готовности» ТЗ закрыты кодом и тестами, кроме
+проверки на физическом оборудовании и публикации — они за владельцем.
+Остаточные риски перечислены в `docs/security-review.md`, ограничения — в
+`ROADMAP.md` и `CHANGELOG.md`.

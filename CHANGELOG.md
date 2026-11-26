@@ -68,6 +68,13 @@ hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
 - Fixed RouterOS command templates with validated arguments only.
 - CSP, frame denial, CSRF, rate limiting, authenticated WebSocket with Origin
   checks, bounded request bodies, path traversal protection.
+- Pinned `gorilla/websocket` to the upstream fix for GO-2026-6278 (frame mask
+  keys taken from `math/rand`) and moved the affected frontend dev-tooling
+  transitive dependencies to patched versions; `govulncheck` and `npm audit`
+  both report nothing. Audit details in
+  [docs/security-review.md](docs/security-review.md).
+- `make vulncheck` and `make secrets` reproduce the release security checks
+  locally.
 
 ### Known limitations
 

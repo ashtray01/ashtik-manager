@@ -31,6 +31,8 @@ help:
 	@echo "  make fmt        gofmt and go mod tidy"
 	@echo "  make lint-web   eslint"
 	@echo "  make test-web   vitest"
+	@echo "  make vulncheck  govulncheck on the built binary"
+	@echo "  make secrets    scan the working tree and history for secrets"
 	@echo "  make check      everything CI runs for a pull request"
 	@echo "  make docker     build the container image"
 	@echo "  make up         docker compose up -d"
@@ -87,6 +89,37 @@ test-web:
 .PHONY: check
 check: vet test lint-web test-web
 	cd web && $(NPM) run typecheck && $(NPM) run build
+
+# govulncheck runs on the compiled binary: source mode needs more memory than a
+# small build host has, and binary mode still reports reachable symbols.
+.PHONY: vulncheck
+vulncheck:
+	GOFLAGS=$(GOFLAGS) CGO_ENABLED=0 $(GO) build -buildvcs=false -trimpath \
+		-o bin/ashtik-vuln ./cmd/ashtik
+	@command -v govulncheck >/dev/null || \
+		GOFLAGS=$(GOFLAGS) $(GO) install golang.org/x/vuln/cmd/govulncheck@latest
+	@$$(go env GOPATH)/bin/govulncheck -mode=binary bin/ashtik-vuln
+
+# Scans the tracked files and the whole history for anything that looks like a
+# credential. Test fixtures are excluded by name.
+.PHONY: secrets
+secrets:
+	@echo "==> tracked state files"
+	@if git ls-files | grep -E '^(\.env$$|data/|backups/|secrets/|tmp/)|\.(db|db-wal|db-shm|backup|key|pem)$$'; then \
+		echo "error: state file is tracked"; exit 1; fi
+	@echo "    none"
+	@echo "==> tracked credential-like strings"
+	@if git grep -nEI '(password|passwd|secret|token|api[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"']([A-Za-z0-9+/=_-]{12,})["'"'"']' \
+		-- ':!*.md' ':!web/package-lock.json' ':!go.sum' \
+		| grep -viE 'example|placeholder|changeme|dummy|fixture|_test|integration-setup-token'; then \
+		echo "error: credential-like string is tracked"; exit 1; fi
+	@echo "    none"
+	@echo "==> git history"
+	@if git log -p --all \
+		| grep -EI '(password|secret|token|api[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"']([A-Za-z0-9+/=_-]{16,})["'"'"']' \
+		| grep -viE 'example|placeholder|changeme|dummy|fixture|integration-setup-token' | head -5 | grep .; then \
+		echo "error: credential-like string in history"; exit 1; fi
+	@echo "    none"
 
 .PHONY: docker
 docker:

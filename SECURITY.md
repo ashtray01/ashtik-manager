@@ -21,6 +21,10 @@ steps to reproduce, and the impact you believe it has. Expect an initial answer
 within seven days. Please give a reasonable window to ship a fix before public
 disclosure; credit is given unless you prefer otherwise.
 
+The checks performed before a release — dependency scanning, secret scanning,
+authentication review, browser hardening and residual risks — are recorded in
+[docs/security-review.md](docs/security-review.md).
+
 ## Threat model
 
 In scope:
@@ -86,6 +90,18 @@ Out of scope:
 - Runs as UID/GID 10001, read-only root filesystem, `cap_drop: ALL`,
   `no-new-privileges`, bounded json-file logging, healthcheck that calls the
   binary, no Docker socket, no host network, no privileged mode.
+
+**Dependencies**
+
+- A small dependency set: chi, gorilla/websocket, pkg/sftp, `golang.org/x/crypto`,
+  `golang.org/x/net` and the pure-Go SQLite driver. No ORM, no template engine
+  beyond the embedded SPA.
+- `govulncheck -mode=binary` runs on the built binary in CI and before a release;
+  `npm audit` covers the frontend, production and dev trees.
+- One advisory was open at the first beta: `gorilla/websocket` v1.5.3 generated
+  frame mask keys from `math/rand` (GO-2026-6278). The build pins the upstream
+  fix commit `v1.5.4-0.20240701034025-d67f41855da4` until a tagged release carries
+  it. See [docs/security-review.md](docs/security-review.md).
 
 ## Operator hardening checklist
 
