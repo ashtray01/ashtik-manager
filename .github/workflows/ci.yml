@@ -128,7 +128,7 @@ jobs:
       - name: Check the image starts and reports a version
         run: docker run --rm ashtik-manager:ci version
 
-  secrets:
+  secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
     steps:
