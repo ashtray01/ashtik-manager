@@ -924,8 +924,13 @@ func (s *Service) SaveInterfaces(ctx context.Context, id string, list []routeros
 				rx_drops=excluded.rx_drops, tx_drops=excluded.tx_drops, last_seen=excluded.last_seen`,
 				id, iface.Name, iface.Type, iface.Comment, iface.MAC, iface.MTU,
 				boolToInt(iface.Running), boolToInt(iface.Disabled), iface.LinkSpeed,
-				iface.RxBytes, iface.TxBytes, iface.RxPackets, iface.TxPackets,
-				iface.RxErrors, iface.TxErrors, iface.RxDrops, iface.TxDrops, fs, now); err != nil {
+				// RouterOS omits counters for interfaces that have none. The
+				// columns are NOT NULL, so a missing value is stored as 0 rather
+				// than failing the whole poll.
+				intOrZero(iface.RxBytes), intOrZero(iface.TxBytes),
+				intOrZero(iface.RxPackets), intOrZero(iface.TxPackets),
+				intOrZero(iface.RxErrors), intOrZero(iface.TxErrors),
+				intOrZero(iface.RxDrops), intOrZero(iface.TxDrops), fs, now); err != nil {
 				return err
 			}
 		}
@@ -989,6 +994,14 @@ func boolToInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// intOrZero flattens an optional counter for the NOT NULL interface columns.
+func intOrZero(v *int64) int64 {
+	if v == nil {
+		return 0
+	}
+	return *v
 }
 
 func truncate(s string, n int) string {
