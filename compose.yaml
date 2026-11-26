@@ -18,6 +18,10 @@ services:
       context: .
       args:
         VERSION: ${ASHTIK_VERSION:-0.1.0-beta.1}
+        # Local builds can carry the commit for support: export
+        # ASHTIK_BUILD_COMMIT=$(git rev-parse --short HEAD) before building.
+        COMMIT: ${ASHTIK_BUILD_COMMIT:-unknown}
+        BUILD_DATE: ${ASHTIK_BUILD_DATE:-unknown}
     container_name: ashtik-manager
     restart: unless-stopped
 
