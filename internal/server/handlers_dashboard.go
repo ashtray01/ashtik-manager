@@ -82,10 +82,10 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"backups": map[string]any{
 			"total_bytes": usage, "count": backupCount, "last_created_at": lastBackup,
 		},
-		"upcoming":     ups,
+		"upcoming":       ups,
 		"icmp_available": s.deps.Poller.ICMPAvailable(),
-		"timezone":     s.deps.Settings.Get(settings.InstanceTimezone),
-		"server_time":  time.Now().Unix(),
+		"timezone":       s.deps.Settings.Get(settings.InstanceTimezone),
+		"server_time":    time.Now().Unix(),
 	})
 }
 

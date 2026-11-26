@@ -12,52 +12,52 @@ import (
 // Fixed command templates. These are the only RouterOS commands the
 // application ever sends. User input is never concatenated into them.
 const (
-	cmdIdentity         = "/system identity print"
-	cmdResource         = "/system resource print"
-	cmdRouterBoard      = "/system routerboard print"
-	cmdHealth           = "/system health print"
-	cmdPackages         = "/system package print detail without-paging"
-	cmdUpdatePrint      = "/system package update print"
-	cmdUpdateCheck      = "/system package update check-for-updates"
-	cmdUpdateInstall    = "/system package update install"
-	cmdInterfaces       = "/interface print stats-detail without-paging"
-	cmdInterfacesPlain  = "/interface print detail without-paging"
-	cmdEthernet         = "/interface ethernet print detail without-paging"
-	cmdIPv4Addresses    = "/ip address print detail without-paging"
-	cmdIPv6Addresses    = "/ipv6 address print detail without-paging"
-	cmdIPv4Routes       = "/ip route print detail without-paging"
-	cmdIPv6Routes       = "/ipv6 route print detail without-paging"
-	cmdBootUpgrade      = "/system routerboard upgrade"
-	cmdReboot           = "/system reboot"
-	cmdDHCPLeases       = "/ip dhcp-server lease print detail without-paging"
-	cmdDHCPServers      = "/ip dhcp-server print detail without-paging"
-	cmdWireGuardPeers   = "/interface wireguard peers print detail without-paging"
-	cmdIPsecPeers       = "/ip ipsec active-peers print detail without-paging"
-	cmdPPPActive        = "/ppp active print detail without-paging"
-	cmdLogs             = "/log print detail without-paging"
-	cmdProbeWireGuard   = "/interface wireguard print"
-	cmdProbeIPsec       = "/ip ipsec profile print"
-	cmdProbeDHCP        = "/ip dhcp-server print"
-	cmdProbePPP         = "/ppp active print"
+	cmdIdentity        = "/system identity print"
+	cmdResource        = "/system resource print"
+	cmdRouterBoard     = "/system routerboard print"
+	cmdHealth          = "/system health print"
+	cmdPackages        = "/system package print detail without-paging"
+	cmdUpdatePrint     = "/system package update print"
+	cmdUpdateCheck     = "/system package update check-for-updates"
+	cmdUpdateInstall   = "/system package update install"
+	cmdInterfaces      = "/interface print stats-detail without-paging"
+	cmdInterfacesPlain = "/interface print detail without-paging"
+	cmdEthernet        = "/interface ethernet print detail without-paging"
+	cmdIPv4Addresses   = "/ip address print detail without-paging"
+	cmdIPv6Addresses   = "/ipv6 address print detail without-paging"
+	cmdIPv4Routes      = "/ip route print detail without-paging"
+	cmdIPv6Routes      = "/ipv6 route print detail without-paging"
+	cmdBootUpgrade     = "/system routerboard upgrade"
+	cmdReboot          = "/system reboot"
+	cmdDHCPLeases      = "/ip dhcp-server lease print detail without-paging"
+	cmdDHCPServers     = "/ip dhcp-server print detail without-paging"
+	cmdWireGuardPeers  = "/interface wireguard peers print detail without-paging"
+	cmdIPsecPeers      = "/ip ipsec active-peers print detail without-paging"
+	cmdPPPActive       = "/ppp active print detail without-paging"
+	cmdLogs            = "/log print detail without-paging"
+	cmdProbeWireGuard  = "/interface wireguard print"
+	cmdProbeIPsec      = "/ip ipsec profile print"
+	cmdProbeDHCP       = "/ip dhcp-server print"
+	cmdProbePPP        = "/ppp active print"
 )
 
 // Exported command identifiers. They allow mock transports and tests to refer
 // to commands without duplicating string literals.
 const (
-	CmdIdentity      = cmdIdentity
-	CmdResource      = cmdResource
-	CmdRouterBoard   = cmdRouterBoard
-	CmdHealth        = cmdHealth
-	CmdPackages      = cmdPackages
-	CmdUpdatePrint   = cmdUpdatePrint
-	CmdUpdateCheck   = cmdUpdateCheck
-	CmdUpdateInstall = cmdUpdateInstall
-	CmdInterfaces    = cmdInterfaces
-	CmdEthernet      = cmdEthernet
-	CmdIPv4Addresses = cmdIPv4Addresses
-	CmdIPv6Addresses = cmdIPv6Addresses
-	CmdIPv4Routes    = cmdIPv4Routes
-	CmdIPv6Routes    = cmdIPv6Routes
+	CmdIdentity          = cmdIdentity
+	CmdResource          = cmdResource
+	CmdRouterBoard       = cmdRouterBoard
+	CmdHealth            = cmdHealth
+	CmdPackages          = cmdPackages
+	CmdUpdatePrint       = cmdUpdatePrint
+	CmdUpdateCheck       = cmdUpdateCheck
+	CmdUpdateInstall     = cmdUpdateInstall
+	CmdInterfaces        = cmdInterfaces
+	CmdEthernet          = cmdEthernet
+	CmdIPv4Addresses     = cmdIPv4Addresses
+	CmdIPv6Addresses     = cmdIPv6Addresses
+	CmdIPv4Routes        = cmdIPv4Routes
+	CmdIPv6Routes        = cmdIPv6Routes
 	CmdRouterBootUpgrade = cmdBootUpgrade
 	CmdReboot            = cmdReboot
 	CmdDHCPLeases        = cmdDHCPLeases

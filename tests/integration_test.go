@@ -23,19 +23,19 @@ func newTestApp(t *testing.T) (*app.App, *httptest.Server, *http.Client, string)
 	t.Helper()
 	dir := t.TempDir()
 	cfg := config.Config{
-		Addr:           "127.0.0.1:0",
-		DataDir:        filepath.Join(dir, "data"),
-		DBPath:         filepath.Join(dir, "data", "ashtik.db"),
-		BackupsDir:     filepath.Join(dir, "backups"),
-		SecretsDir:     filepath.Join(dir, "secrets"),
-		MasterKeyPath:  filepath.Join(dir, "secrets", "master.key"),
-		SetupToken:     setupToken,
-		SetupTokenFile: filepath.Join(dir, "data", "setup.token"),
-		SessionTTL:     time.Hour,
-		LogLevel:       slog.LevelError,
+		Addr:              "127.0.0.1:0",
+		DataDir:           filepath.Join(dir, "data"),
+		DBPath:            filepath.Join(dir, "data", "ashtik.db"),
+		BackupsDir:        filepath.Join(dir, "backups"),
+		SecretsDir:        filepath.Join(dir, "secrets"),
+		MasterKeyPath:     filepath.Join(dir, "secrets", "master.key"),
+		SetupToken:        setupToken,
+		SetupTokenFile:    filepath.Join(dir, "data", "setup.token"),
+		SessionTTL:        time.Hour,
+		LogLevel:          slog.LevelError,
 		MaxSSHConcurrency: 2,
-		ICMPEnabled:    false,
-		ShutdownTimeout: 5 * time.Second,
+		ICMPEnabled:       false,
+		ShutdownTimeout:   5 * time.Second,
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelError}))
 	application, err := app.New(cfg, logger)

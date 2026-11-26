@@ -25,10 +25,10 @@ type Handler func(ctx context.Context, r *Runner) error
 
 // Deps are engine dependencies.
 type Deps struct {
-	DB       *database.DB
-	Logger   *slog.Logger
-	Events   events.Publisher
-	Notifier Notifier
+	DB         *database.DB
+	Logger     *slog.Logger
+	Events     events.Publisher
+	Notifier   Notifier
 	MaxWorkers int
 }
 

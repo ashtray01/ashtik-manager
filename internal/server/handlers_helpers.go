@@ -25,9 +25,9 @@ func metaFrom(r *http.Request) audit.Meta {
 
 type deviceRow struct {
 	devices.Device
-	Info      devices.Info           `json:"info"`
-	Metrics   *monitoring.Snapshot   `json:"metrics,omitempty"`
-	Candidate *updates.Candidate     `json:"candidate,omitempty"`
+	Info      devices.Info         `json:"info"`
+	Metrics   *monitoring.Snapshot `json:"metrics,omitempty"`
+	Candidate *updates.Candidate   `json:"candidate,omitempty"`
 }
 
 func (s *Server) buildRows(ctx context.Context, list []devices.Device) []deviceRow {

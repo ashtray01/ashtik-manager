@@ -357,10 +357,10 @@ func TestParseLogsTableFallback(t *testing.T) {
 
 func TestLooksLikeError(t *testing.T) {
 	cases := map[string]bool{
-		"failure: bad command name":   true,
-		"syntax error at line 1":      true,
-		" 0 R name=\"ether1\"":        false,
-		"":                            false,
+		"failure: bad command name": true,
+		"syntax error at line 1":    true,
+		" 0 R name=\"ether1\"":      false,
+		"":                          false,
 	}
 	for in, want := range cases {
 		got, _ := LooksLikeError(in)

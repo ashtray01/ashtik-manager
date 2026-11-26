@@ -10,12 +10,12 @@ import (
 
 func TestValidateUpgradePolicy(t *testing.T) {
 	cases := []struct {
-		name     string
-		inst     string
-		target   string
-		policy   string
-		actual   string
-		wantErr  bool
+		name    string
+		inst    string
+		target  string
+		policy  string
+		actual  string
+		wantErr bool
 	}{
 		{"normal upgrade", "7.16.2", "7.16.4", "long-term", "long-term", false},
 		{"downgrade", "7.17.1", "7.16.4", "long-term", "long-term", true},

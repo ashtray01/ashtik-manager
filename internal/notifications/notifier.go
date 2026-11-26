@@ -57,7 +57,7 @@ func (s *Service) LowDisk(ctx context.Context, d devices.Device, free, total int
 	bucket := time.Now().Unix() / 86400
 	_, _, err := s.Publish(ctx, NewNotification{
 		Level: LevelWarning, Type: TypeDiskLow, Title: title, Body: body, DeviceID: d.ID,
-		Params: map[string]any{"device": d.Name, "free": free, "total": total},
+		Params:    map[string]any{"device": d.Name, "free": free, "total": total},
 		DedupeKey: fmt.Sprintf("disk:%s:%d", d.ID, bucket),
 	})
 	if err != nil {
@@ -130,7 +130,7 @@ func (s *Service) QueuePaused(ctx context.Context, reason string, job jobs.Job) 
 	_, _, err := s.Publish(ctx, NewNotification{
 		Level: LevelCritical, Type: TypeQueuePaused, Title: title, Body: body,
 		DeviceID: job.DeviceID, JobID: job.ID,
-		Params: map[string]any{"device": deviceName, "reason": reason},
+		Params:    map[string]any{"device": deviceName, "reason": reason},
 		DedupeKey: fmt.Sprintf("queue-paused:%d", time.Now().Unix()/300),
 	})
 	if err != nil {
@@ -235,10 +235,10 @@ func fill(tpl string, vars map[string]string) string {
 
 var messages = map[string]map[string]message{
 	"en": {
-		TypeDeviceOffline: {title: "Device offline", body: "{device} ({host}) is not reachable."},
-		TypeDeviceOnline:  {title: "Device back online", body: "{device} ({host}) is reachable again."},
-		TypeAuthFailed:    {title: "SSH authentication failed", body: "Cannot log in to {device} ({host}). Check the device credentials."},
-		TypeHostKeyChanged: {title: "SSH host key changed", body: "The SSH host key of {device} ({host}) has changed. Operations are blocked until an administrator confirms the new key."},
+		TypeDeviceOffline:   {title: "Device offline", body: "{device} ({host}) is not reachable."},
+		TypeDeviceOnline:    {title: "Device back online", body: "{device} ({host}) is reachable again."},
+		TypeAuthFailed:      {title: "SSH authentication failed", body: "Cannot log in to {device} ({host}). Check the device credentials."},
+		TypeHostKeyChanged:  {title: "SSH host key changed", body: "The SSH host key of {device} ({host}) has changed. Operations are blocked until an administrator confirms the new key."},
 		TypeUpdateAvailable: {title: "RouterOS update available", body: "{device}: version {version} is available."},
 		TypeUpdateScheduled: {title: "Update scheduled", body: "{device}: update to {version} is scheduled."},
 		TypeUpdateStarted:   {title: "Update started", body: "{device}: RouterOS update to {version} has started."},
@@ -256,10 +256,10 @@ var messages = map[string]map[string]message{
 		TypeTest:            {title: "Test notification", body: "AshTik Manager test notification."},
 	},
 	"ru": {
-		TypeDeviceOffline: {title: "Устройство недоступно", body: "{device} ({host}) не отвечает."},
-		TypeDeviceOnline:  {title: "Устройство снова доступно", body: "{device} ({host}) снова отвечает."},
-		TypeAuthFailed:    {title: "Ошибка авторизации SSH", body: "Не удаётся войти на {device} ({host}). Проверьте учётные данные."},
-		TypeHostKeyChanged: {title: "Изменился SSH host key", body: "SSH host key устройства {device} ({host}) изменился. Операции заблокированы до подтверждения нового ключа администратором."},
+		TypeDeviceOffline:   {title: "Устройство недоступно", body: "{device} ({host}) не отвечает."},
+		TypeDeviceOnline:    {title: "Устройство снова доступно", body: "{device} ({host}) снова отвечает."},
+		TypeAuthFailed:      {title: "Ошибка авторизации SSH", body: "Не удаётся войти на {device} ({host}). Проверьте учётные данные."},
+		TypeHostKeyChanged:  {title: "Изменился SSH host key", body: "SSH host key устройства {device} ({host}) изменился. Операции заблокированы до подтверждения нового ключа администратором."},
 		TypeUpdateAvailable: {title: "Доступно обновление RouterOS", body: "{device}: доступна версия {version}."},
 		TypeUpdateScheduled: {title: "Обновление запланировано", body: "{device}: обновление до {version} запланировано."},
 		TypeUpdateStarted:   {title: "Обновление началось", body: "{device}: начато обновление RouterOS до {version}."},

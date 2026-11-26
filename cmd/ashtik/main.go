@@ -19,6 +19,10 @@ import (
 	"syscall"
 	"time"
 
+	// Embed the IANA time zone database so schedules keep working in a
+	// minimal container image that ships without /usr/share/zoneinfo.
+	_ "time/tzdata"
+
 	"golang.org/x/term"
 
 	"github.com/ashtik/ashtik-manager/internal/app"

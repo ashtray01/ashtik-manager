@@ -30,25 +30,25 @@ import (
 
 // Deps are the HTTP server dependencies.
 type Deps struct {
-	Config        config.Config
-	DB            *database.DB
-	Auth          *auth.Store
-	Keyring       *crypto.Keyring
-	Settings      *settings.Service
-	Devices       *devices.Service
-	Poller        *monitoring.Poller
-	Metrics       *monitoring.Store
-	Cache         *monitoring.Cache
-	Jobs          *jobs.Engine
-	Backups       *backups.Service
-	Updates       *updates.Service
-	Notifications *notifications.Service
-	Audit         *audit.Logger
-	SetupToken    string
+	Config         config.Config
+	DB             *database.DB
+	Auth           *auth.Store
+	Keyring        *crypto.Keyring
+	Settings       *settings.Service
+	Devices        *devices.Service
+	Poller         *monitoring.Poller
+	Metrics        *monitoring.Store
+	Cache          *monitoring.Cache
+	Jobs           *jobs.Engine
+	Backups        *backups.Service
+	Updates        *updates.Service
+	Notifications  *notifications.Service
+	Audit          *audit.Logger
+	SetupToken     string
 	SetupTokenFile string
-	Hub           *Hub
-	Logger        *slog.Logger
-	StartedAt     time.Time
+	Hub            *Hub
+	Logger         *slog.Logger
+	StartedAt      time.Time
 }
 
 // Server serves the REST API, WebSocket and the embedded SPA.
@@ -56,11 +56,11 @@ type Server struct {
 	deps Deps
 	log  *slog.Logger
 
-	router   chi.Router
-	hub      *Hub
-	http     *http.Server
-	limiter  *ipLimiter
-	login    *auth.LoginLimiter
+	router    chi.Router
+	hub       *Hub
+	http      *http.Server
+	limiter   *ipLimiter
+	login     *auth.LoginLimiter
 	startedAt time.Time
 }
 
@@ -283,9 +283,9 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"required":      users == 0,
-		"instance_name": s.deps.Settings.Get(settings.InstanceName),
-		"version":       version.Info().Version,
+		"required":       users == 0,
+		"instance_name":  s.deps.Settings.Get(settings.InstanceName),
+		"version":        version.Info().Version,
 		"token_required": users == 0,
 	})
 }
@@ -493,16 +493,16 @@ func (s *Server) handleSessionInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated": true,
-		"user":          user,
-		"csrf_token":    sess.CSRFToken,
-		"expires_at":    sess.ExpiresAt.Unix(),
+		"authenticated":  true,
+		"user":           user,
+		"csrf_token":     sess.CSRFToken,
+		"expires_at":     sess.ExpiresAt.Unix(),
 		"setup_required": false,
-		"instance_name": s.deps.Settings.Get(settings.InstanceName),
-		"version":       version.Info().Version,
-		"locale":        s.deps.Settings.Get(settings.UILocale),
-		"theme":         s.deps.Settings.Get(settings.UITheme),
-		"timezone":      s.deps.Settings.Get(settings.InstanceTimezone),
+		"instance_name":  s.deps.Settings.Get(settings.InstanceName),
+		"version":        version.Info().Version,
+		"locale":         s.deps.Settings.Get(settings.UILocale),
+		"theme":          s.deps.Settings.Get(settings.UITheme),
+		"timezone":       s.deps.Settings.Get(settings.InstanceTimezone),
 	})
 }
 

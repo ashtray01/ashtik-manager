@@ -90,7 +90,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 
 	app := &App{
 		cfg: cfg, log: logger, keyring: keyring, db: db, settings: st,
-		auth: auth.NewStore(db),
+		auth:  auth.NewStore(db),
 		audit: audit.New(db, logger),
 		hub:   server.NewHub(logger),
 	}

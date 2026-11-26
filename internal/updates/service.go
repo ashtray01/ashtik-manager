@@ -52,26 +52,26 @@ type DeviceUpdateInfo struct {
 
 // HistoryRow is one entry of the update history.
 type HistoryRow struct {
-	ID           int64  `json:"id"`
-	DeviceID     string `json:"device_id"`
-	DeviceName   string `json:"device_name"`
-	JobID        string `json:"job_id"`
-	Kind         string `json:"kind"`
-	FromVersion  string `json:"from_version"`
-	ToVersion    string `json:"to_version"`
-	Channel      string `json:"channel"`
-	StartedAt    int64  `json:"started_at"`
-	FinishedAt   int64  `json:"finished_at"`
-	Result       string `json:"result"`
-	Message      string `json:"message"`
+	ID          int64  `json:"id"`
+	DeviceID    string `json:"device_id"`
+	DeviceName  string `json:"device_name"`
+	JobID       string `json:"job_id"`
+	Kind        string `json:"kind"`
+	FromVersion string `json:"from_version"`
+	ToVersion   string `json:"to_version"`
+	Channel     string `json:"channel"`
+	StartedAt   int64  `json:"started_at"`
+	FinishedAt  int64  `json:"finished_at"`
+	Result      string `json:"result"`
+	Message     string `json:"message"`
 }
 
 // Overview summarises the update state of the fleet.
 type Overview struct {
-	Devices   []DeviceUpdateInfo `json:"devices"`
-	Queue     []jobs.Job         `json:"queue"`
-	QueueState jobs.QueueState   `json:"queue_state"`
-	Timezone  string             `json:"timezone"`
+	Devices    []DeviceUpdateInfo `json:"devices"`
+	Queue      []jobs.Job         `json:"queue"`
+	QueueState jobs.QueueState    `json:"queue_state"`
+	Timezone   string             `json:"timezone"`
 }
 
 // Deps are update service dependencies.

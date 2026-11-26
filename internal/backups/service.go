@@ -31,9 +31,9 @@ import (
 
 // Reasons for a backup.
 const (
-	ReasonManual    = "manual"
-	ReasonScheduled = "scheduled"
-	ReasonPreUpdate = "pre_update"
+	ReasonManual     = "manual"
+	ReasonScheduled  = "scheduled"
+	ReasonPreUpdate  = "pre_update"
 	ReasonPreRestore = "pre_restore"
 )
 
@@ -42,28 +42,28 @@ var ErrNotFound = errors.New("backup not found")
 
 // Backup is one backup record.
 type Backup struct {
-	ID                string `json:"id"`
-	DeviceID          string `json:"device_id"`
-	DeviceName        string `json:"device_name"`
-	Kind              string `json:"kind"`
-	Reason            string `json:"reason"`
-	JobID             string `json:"job_id"`
-	Path              string `json:"path"`
-	Size              int64  `json:"size"`
-	SHA256            string `json:"sha256"`
-	ROSVersion        string `json:"ros_version"`
-	RouterbootVersion string `json:"routerboot_version"`
-	Model             string `json:"model"`
-	Serial            string `json:"serial"`
-	Identity          string `json:"identity"`
-	Result            string `json:"result"`
-	Error             string `json:"error"`
-	CreatedAt         int64  `json:"created_at"`
-	SnapshotID        string `json:"snapshot_id,omitempty"`
-	SnapshotSize      int64  `json:"snapshot_size"`
+	ID                string   `json:"id"`
+	DeviceID          string   `json:"device_id"`
+	DeviceName        string   `json:"device_name"`
+	Kind              string   `json:"kind"`
+	Reason            string   `json:"reason"`
+	JobID             string   `json:"job_id"`
+	Path              string   `json:"path"`
+	Size              int64    `json:"size"`
+	SHA256            string   `json:"sha256"`
+	ROSVersion        string   `json:"ros_version"`
+	RouterbootVersion string   `json:"routerboot_version"`
+	Model             string   `json:"model"`
+	Serial            string   `json:"serial"`
+	Identity          string   `json:"identity"`
+	Result            string   `json:"result"`
+	Error             string   `json:"error"`
+	CreatedAt         int64    `json:"created_at"`
+	SnapshotID        string   `json:"snapshot_id,omitempty"`
+	SnapshotSize      int64    `json:"snapshot_size"`
 	Files             []string `json:"files"`
-	HasBinary         bool   `json:"has_binary"`
-	HasExport         bool   `json:"has_export"`
+	HasBinary         bool     `json:"has_binary"`
+	HasExport         bool     `json:"has_export"`
 }
 
 // Snapshot is a stored text configuration export.

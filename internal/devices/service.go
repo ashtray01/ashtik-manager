@@ -19,10 +19,10 @@ import (
 
 // Errors returned by the service.
 var (
-	ErrNotFound          = errors.New("device not found")
-	ErrNoCredentials     = errors.New("device has no SSH password")
+	ErrNotFound           = errors.New("device not found")
+	ErrNoCredentials      = errors.New("device has no SSH password")
 	ErrHostKeyNotApproved = errors.New("SSH host key is not approved")
-	ErrHostKeyMismatch   = errors.New("host key fingerprint mismatch")
+	ErrHostKeyMismatch    = errors.New("host key fingerprint mismatch")
 )
 
 // Deps are the service dependencies.

@@ -163,11 +163,11 @@ func (s *Server) handleCSVPreview(w http.ResponseWriter, r *http.Request) {
 }
 
 type csvImportRequest struct {
-	CSV          string  `json:"csv"`
-	Selected     []int   `json:"selected"`
-	Password     string  `json:"password"`
-	CreateGroups bool    `json:"create_groups"`
-	CreateTags   bool    `json:"create_tags"`
+	CSV          string `json:"csv"`
+	Selected     []int  `json:"selected"`
+	Password     string `json:"password"`
+	CreateGroups bool   `json:"create_groups"`
+	CreateTags   bool   `json:"create_tags"`
 }
 
 func (s *Server) handleCSVImport(w http.ResponseWriter, r *http.Request) {

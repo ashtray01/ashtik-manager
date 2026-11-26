@@ -34,58 +34,58 @@ var AllStatuses = []string{
 
 // Device is one managed router.
 type Device struct {
-	ID                    string `json:"id"`
-	Name                  string `json:"name"`
-	Host                  string `json:"host"`
-	Port                  int    `json:"port"`
-	Username              string `json:"username"`
-	GroupID               *int64 `json:"group_id,omitempty"`
-	GroupName             string `json:"group_name,omitempty"`
-	Description           string `json:"description"`
-	MonitoringEnabled     bool   `json:"monitoring_enabled"`
-	PollInterval          int    `json:"poll_interval"`
-	CheckInterval         int    `json:"check_interval"`
-	InfoInterval          int    `json:"info_interval"`
-	InterfaceInterval     int    `json:"interface_interval"`
-	LogInterval           int    `json:"log_interval"`
-	UpdateCheckInterval   int    `json:"update_check_interval"`
-	UpdateCheckTime       string `json:"update_check_time"`
-	Channel               string `json:"channel"`
-	AutoUpdate            bool   `json:"auto_update"`
-	UpdateDelayDays       int    `json:"update_delay_days"`
-	MaintenanceStart      string `json:"maintenance_start"`
-	MaintenanceEnd        string `json:"maintenance_end"`
-	AllowedWeekdays       string `json:"allowed_weekdays"`
-	Priority              int    `json:"priority"`
-	Critical              bool   `json:"critical"`
-	AllowCriticalAuto     bool   `json:"allow_critical_auto"`
-	RouterbootAuto        bool   `json:"routerboot_auto"`
-	BackupEnabled         bool   `json:"backup_enabled"`
-	BackupSchedule        string `json:"backup_schedule"`
-	BackupRetentionDays   int    `json:"backup_retention_days"`
-	NotificationsEnabled  bool   `json:"notifications_enabled"`
-	MonitorInterfaces     []string `json:"monitor_interfaces"`
-	CheckTargets          []string `json:"check_targets"`
-	HostKey               string `json:"-"`
-	HostKeyFingerprint    string `json:"host_key_fingerprint,omitempty"`
-	HostKeyApprovedAt     int64  `json:"host_key_approved_at"`
-	HostKeyChangedAt      int64  `json:"host_key_changed_at"`
-	Status                string `json:"status"`
-	StatusSince           int64  `json:"status_since"`
-	StatusDetail          string `json:"status_detail"`
-	LastSeenAt            int64  `json:"last_seen_at"`
-	LastPollAt            int64  `json:"last_poll_at"`
-	LastPollOKAt          int64  `json:"last_poll_ok_at"`
-	LastUpdateCheckAt     int64  `json:"last_update_check_at"`
-	LastError             string `json:"last_error"`
-	ConsecutiveFailures   int    `json:"consecutive_failures"`
-	NextPollAt            int64  `json:"next_poll_at"`
-	CreatedAt             int64  `json:"created_at"`
-	UpdatedAt             int64  `json:"updated_at"`
+	ID                   string   `json:"id"`
+	Name                 string   `json:"name"`
+	Host                 string   `json:"host"`
+	Port                 int      `json:"port"`
+	Username             string   `json:"username"`
+	GroupID              *int64   `json:"group_id,omitempty"`
+	GroupName            string   `json:"group_name,omitempty"`
+	Description          string   `json:"description"`
+	MonitoringEnabled    bool     `json:"monitoring_enabled"`
+	PollInterval         int      `json:"poll_interval"`
+	CheckInterval        int      `json:"check_interval"`
+	InfoInterval         int      `json:"info_interval"`
+	InterfaceInterval    int      `json:"interface_interval"`
+	LogInterval          int      `json:"log_interval"`
+	UpdateCheckInterval  int      `json:"update_check_interval"`
+	UpdateCheckTime      string   `json:"update_check_time"`
+	Channel              string   `json:"channel"`
+	AutoUpdate           bool     `json:"auto_update"`
+	UpdateDelayDays      int      `json:"update_delay_days"`
+	MaintenanceStart     string   `json:"maintenance_start"`
+	MaintenanceEnd       string   `json:"maintenance_end"`
+	AllowedWeekdays      string   `json:"allowed_weekdays"`
+	Priority             int      `json:"priority"`
+	Critical             bool     `json:"critical"`
+	AllowCriticalAuto    bool     `json:"allow_critical_auto"`
+	RouterbootAuto       bool     `json:"routerboot_auto"`
+	BackupEnabled        bool     `json:"backup_enabled"`
+	BackupSchedule       string   `json:"backup_schedule"`
+	BackupRetentionDays  int      `json:"backup_retention_days"`
+	NotificationsEnabled bool     `json:"notifications_enabled"`
+	MonitorInterfaces    []string `json:"monitor_interfaces"`
+	CheckTargets         []string `json:"check_targets"`
+	HostKey              string   `json:"-"`
+	HostKeyFingerprint   string   `json:"host_key_fingerprint,omitempty"`
+	HostKeyApprovedAt    int64    `json:"host_key_approved_at"`
+	HostKeyChangedAt     int64    `json:"host_key_changed_at"`
+	Status               string   `json:"status"`
+	StatusSince          int64    `json:"status_since"`
+	StatusDetail         string   `json:"status_detail"`
+	LastSeenAt           int64    `json:"last_seen_at"`
+	LastPollAt           int64    `json:"last_poll_at"`
+	LastPollOKAt         int64    `json:"last_poll_ok_at"`
+	LastUpdateCheckAt    int64    `json:"last_update_check_at"`
+	LastError            string   `json:"last_error"`
+	ConsecutiveFailures  int      `json:"consecutive_failures"`
+	NextPollAt           int64    `json:"next_poll_at"`
+	CreatedAt            int64    `json:"created_at"`
+	UpdatedAt            int64    `json:"updated_at"`
 
-	TagIDs  []int64 `json:"tag_ids"`
-	Tags    []Tag   `json:"tags"`
-	HasPassword bool `json:"has_password"`
+	TagIDs      []int64 `json:"tag_ids"`
+	Tags        []Tag   `json:"tags"`
+	HasPassword bool    `json:"has_password"`
 }
 
 // Tag labels a device.
@@ -108,50 +108,50 @@ type Group struct {
 
 // Info is the static information collected from a device.
 type Info struct {
-	Identity          string            `json:"identity"`
-	BoardName         string            `json:"board_name"`
-	Model             string            `json:"model"`
-	Serial            string            `json:"serial"`
-	Architecture      string            `json:"architecture"`
-	CPUModel          string            `json:"cpu_model"`
-	CPUCount          int               `json:"cpu_count"`
-	CPUFrequency      int64             `json:"cpu_frequency"`
-	RAMTotal          int64             `json:"ram_total"`
-	DiskTotal         int64             `json:"disk_total"`
-	ROSVersion        string            `json:"ros_version"`
-	ROSChannel        string            `json:"ros_channel"`
-	RouterbootCurrent string            `json:"routerboot_current"`
-	RouterbootUpgrade string            `json:"routerboot_upgrade"`
-	Routerboard       bool              `json:"routerboard"`
+	Identity          string             `json:"identity"`
+	BoardName         string             `json:"board_name"`
+	Model             string             `json:"model"`
+	Serial            string             `json:"serial"`
+	Architecture      string             `json:"architecture"`
+	CPUModel          string             `json:"cpu_model"`
+	CPUCount          int                `json:"cpu_count"`
+	CPUFrequency      int64              `json:"cpu_frequency"`
+	RAMTotal          int64              `json:"ram_total"`
+	DiskTotal         int64              `json:"disk_total"`
+	ROSVersion        string             `json:"ros_version"`
+	ROSChannel        string             `json:"ros_channel"`
+	RouterbootCurrent string             `json:"routerboot_current"`
+	RouterbootUpgrade string             `json:"routerboot_upgrade"`
+	Routerboard       bool               `json:"routerboard"`
 	Packages          []routeros.Package `json:"packages"`
-	Health            map[string]string `json:"health"`
-	Features          routeros.Features `json:"features"`
-	UptimeSeconds     int64             `json:"uptime_seconds"`
-	Temperature       *float64          `json:"temperature,omitempty"`
-	Voltage           *float64          `json:"voltage,omitempty"`
-	CollectedAt       int64             `json:"collected_at"`
+	Health            map[string]string  `json:"health"`
+	Features          routeros.Features  `json:"features"`
+	UptimeSeconds     int64              `json:"uptime_seconds"`
+	Temperature       *float64           `json:"temperature,omitempty"`
+	Voltage           *float64           `json:"voltage,omitempty"`
+	CollectedAt       int64              `json:"collected_at"`
 }
 
 // Interface is a stored interface row.
 type Interface struct {
-	Name       string `json:"name"`
-	Type       string `json:"type"`
-	Comment    string `json:"comment"`
-	MAC        string `json:"mac"`
-	MTU        int    `json:"mtu"`
-	Running    bool   `json:"running"`
-	Disabled   bool   `json:"disabled"`
-	LinkSpeed  int64  `json:"link_speed_mbps"`
-	RxBytes    *int64 `json:"rx_bytes,omitempty"`
-	TxBytes    *int64 `json:"tx_bytes,omitempty"`
-	RxPackets  *int64 `json:"rx_packets,omitempty"`
-	TxPackets  *int64 `json:"tx_packets,omitempty"`
-	RxErrors   *int64 `json:"rx_errors,omitempty"`
-	TxErrors   *int64 `json:"tx_errors,omitempty"`
-	RxDrops    *int64 `json:"rx_drops,omitempty"`
-	TxDrops    *int64 `json:"tx_drops,omitempty"`
-	FirstSeen  int64  `json:"first_seen"`
-	LastSeen   int64  `json:"last_seen"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	Comment   string `json:"comment"`
+	MAC       string `json:"mac"`
+	MTU       int    `json:"mtu"`
+	Running   bool   `json:"running"`
+	Disabled  bool   `json:"disabled"`
+	LinkSpeed int64  `json:"link_speed_mbps"`
+	RxBytes   *int64 `json:"rx_bytes,omitempty"`
+	TxBytes   *int64 `json:"tx_bytes,omitempty"`
+	RxPackets *int64 `json:"rx_packets,omitempty"`
+	TxPackets *int64 `json:"tx_packets,omitempty"`
+	RxErrors  *int64 `json:"rx_errors,omitempty"`
+	TxErrors  *int64 `json:"tx_errors,omitempty"`
+	RxDrops   *int64 `json:"rx_drops,omitempty"`
+	TxDrops   *int64 `json:"tx_drops,omitempty"`
+	FirstSeen int64  `json:"first_seen"`
+	LastSeen  int64  `json:"last_seen"`
 }
 
 // Input is the full editable configuration of a device.
@@ -195,16 +195,16 @@ type Input struct {
 
 // Preview is the result of a connection test / fingerprint scan.
 type Preview struct {
-	Fingerprint string             `json:"fingerprint"`
-	HostKey     string             `json:"host_key"`
-	Identity    string             `json:"identity"`
-	Model       string             `json:"model"`
-	BoardName   string             `json:"board_name"`
-	Serial      string             `json:"serial"`
-	Version     string             `json:"version"`
-	RouterOS7   bool               `json:"routeros7"`
-	Compatible  bool               `json:"compatible"`
-	Message     string             `json:"message"`
+	Fingerprint string               `json:"fingerprint"`
+	HostKey     string               `json:"host_key"`
+	Identity    string               `json:"identity"`
+	Model       string               `json:"model"`
+	BoardName   string               `json:"board_name"`
+	Serial      string               `json:"serial"`
+	Version     string               `json:"version"`
+	RouterOS7   bool                 `json:"routeros7"`
+	Compatible  bool                 `json:"compatible"`
+	Message     string               `json:"message"`
 	System      *routeros.SystemInfo `json:"system,omitempty"`
 }
 
@@ -338,8 +338,8 @@ func ValidateInput(in *Input) error {
 	return nil
 }
 
-func boolPtr(v bool) *bool    { return &v }
-func intPtr(v int) *int       { return &v }
+func boolPtr(v bool) *bool { return &v }
+func intPtr(v int) *int    { return &v }
 func vOr[T any](p *T, def T) T {
 	if p == nil {
 		return def

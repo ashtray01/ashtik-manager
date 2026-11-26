@@ -12,30 +12,30 @@ package routeros
 
 // SystemInfo is the static description of a device.
 type SystemInfo struct {
-	Identity  string            `json:"identity"`
-	Resource  ResourceInfo      `json:"resource"`
-	RouterBOOT *RouterBoardInfo `json:"routerboard,omitempty"`
-	Health    map[string]string `json:"health"`
-	Packages  []Package         `json:"packages"`
+	Identity   string            `json:"identity"`
+	Resource   ResourceInfo      `json:"resource"`
+	RouterBOOT *RouterBoardInfo  `json:"routerboard,omitempty"`
+	Health     map[string]string `json:"health"`
+	Packages   []Package         `json:"packages"`
 }
 
 // ResourceInfo mirrors /system resource print.
 type ResourceInfo struct {
-	Uptime      string   `json:"uptime"`
-	Version     string   `json:"version"`
-	BuildTime   string   `json:"build_time"`
-	FreeMemory  int64    `json:"free_memory"`
-	TotalMemory int64    `json:"total_memory"`
-	CPU         string   `json:"cpu"`
-	CPUCount    int      `json:"cpu_count"`
-	CPUFrequency int64   `json:"cpu_frequency"`
-	CPULoad     *float64 `json:"cpu_load,omitempty"`
-	FreeDisk    int64    `json:"free_disk"`
-	TotalDisk   int64    `json:"total_disk"`
-	Architecture string  `json:"architecture"`
-	BoardName   string   `json:"board_name"`
-	Platform    string   `json:"platform"`
-	UptimeSeconds int64  `json:"uptime_seconds"`
+	Uptime        string   `json:"uptime"`
+	Version       string   `json:"version"`
+	BuildTime     string   `json:"build_time"`
+	FreeMemory    int64    `json:"free_memory"`
+	TotalMemory   int64    `json:"total_memory"`
+	CPU           string   `json:"cpu"`
+	CPUCount      int      `json:"cpu_count"`
+	CPUFrequency  int64    `json:"cpu_frequency"`
+	CPULoad       *float64 `json:"cpu_load,omitempty"`
+	FreeDisk      int64    `json:"free_disk"`
+	TotalDisk     int64    `json:"total_disk"`
+	Architecture  string   `json:"architecture"`
+	BoardName     string   `json:"board_name"`
+	Platform      string   `json:"platform"`
+	UptimeSeconds int64    `json:"uptime_seconds"`
 }
 
 // RouterBoardInfo mirrors /system routerboard print.
@@ -63,23 +63,23 @@ type Package struct {
 
 // Interface is one row of /interface print (with statistics when available).
 type Interface struct {
-	Name       string `json:"name"`
-	Type       string `json:"type"`
-	Comment    string `json:"comment"`
-	MAC        string `json:"mac"`
-	MTU        int    `json:"mtu"`
-	Running    bool   `json:"running"`
-	Disabled   bool   `json:"disabled"`
-	LinkSpeed  int64  `json:"link_speed_mbps"`
-	RxBytes    *int64 `json:"rx_bytes,omitempty"`
-	TxBytes    *int64 `json:"tx_bytes,omitempty"`
-	RxPackets  *int64 `json:"rx_packets,omitempty"`
-	TxPackets  *int64 `json:"tx_packets,omitempty"`
-	RxErrors   *int64 `json:"rx_errors,omitempty"`
-	TxErrors   *int64 `json:"tx_errors,omitempty"`
-	RxDrops    *int64 `json:"rx_drops,omitempty"`
-	TxDrops    *int64 `json:"tx_drops,omitempty"`
-	Dynamic    bool   `json:"dynamic"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	Comment   string `json:"comment"`
+	MAC       string `json:"mac"`
+	MTU       int    `json:"mtu"`
+	Running   bool   `json:"running"`
+	Disabled  bool   `json:"disabled"`
+	LinkSpeed int64  `json:"link_speed_mbps"`
+	RxBytes   *int64 `json:"rx_bytes,omitempty"`
+	TxBytes   *int64 `json:"tx_bytes,omitempty"`
+	RxPackets *int64 `json:"rx_packets,omitempty"`
+	TxPackets *int64 `json:"tx_packets,omitempty"`
+	RxErrors  *int64 `json:"rx_errors,omitempty"`
+	TxErrors  *int64 `json:"tx_errors,omitempty"`
+	RxDrops   *int64 `json:"rx_drops,omitempty"`
+	TxDrops   *int64 `json:"tx_drops,omitempty"`
+	Dynamic   bool   `json:"dynamic"`
 }
 
 // UpdateStatus mirrors /system package update print.
@@ -92,12 +92,12 @@ type UpdateStatus struct {
 
 // IPAddress is an IPv4 or IPv6 address row (read-only view).
 type IPAddress struct {
-	Address     string `json:"address"`
-	Network     string `json:"network"`
-	Interface   string `json:"interface"`
-	Disabled    bool   `json:"disabled"`
-	Dynamic     bool   `json:"dynamic"`
-	Comment     string `json:"comment"`
+	Address   string `json:"address"`
+	Network   string `json:"network"`
+	Interface string `json:"interface"`
+	Disabled  bool   `json:"disabled"`
+	Dynamic   bool   `json:"dynamic"`
+	Comment   string `json:"comment"`
 }
 
 // Route is a routing table row (read-only view).

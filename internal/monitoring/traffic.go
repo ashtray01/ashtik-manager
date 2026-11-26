@@ -9,10 +9,10 @@ import (
 
 // counterState stores the previous counters for rate calculation.
 type counterState struct {
-	TS         int64
-	Uptime     int64
-	Rx, Tx     int64
-	RxP, TxP   int64
+	TS       int64
+	Uptime   int64
+	Rx, Tx   int64
+	RxP, TxP int64
 }
 
 // TrafficTracker converts monotonically increasing interface counters into

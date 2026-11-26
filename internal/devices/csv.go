@@ -32,8 +32,8 @@ type CSVPreviewRow struct {
 
 // ImportOptions controls commit behaviour.
 type ImportOptions struct {
-	Selected     []int  `json:"selected"`      // line numbers; empty means all valid rows
-	Password     string `json:"password"`      // optional shared SSH password, never logged
+	Selected     []int  `json:"selected"` // line numbers; empty means all valid rows
+	Password     string `json:"password"` // optional shared SSH password, never logged
 	CreateGroups bool   `json:"create_groups"`
 	CreateTags   bool   `json:"create_tags"`
 }
@@ -357,5 +357,3 @@ func splitTags(v string) []string {
 	}
 	return out
 }
-
-

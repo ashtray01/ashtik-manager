@@ -75,10 +75,10 @@ type InterfacePoint struct {
 
 // Series is the response of a metric query.
 type Series struct {
-	From       int64            `json:"from"`
-	To         int64            `json:"to"`
-	Step       int64            `json:"step"`
-	Points     []Point          `json:"points"`
+	From       int64                       `json:"from"`
+	To         int64                       `json:"to"`
+	Step       int64                       `json:"step"`
+	Points     []Point                     `json:"points"`
 	Interfaces map[string][]InterfacePoint `json:"interfaces,omitempty"`
 }
 

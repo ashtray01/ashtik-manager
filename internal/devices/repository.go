@@ -100,15 +100,15 @@ func (s *Service) Get(ctx context.Context, id string) (Device, error) {
 
 // Filter narrows a device list.
 type Filter struct {
-	Search  string
-	GroupID *int64
-	TagID   *int64
-	Status  string
+	Search   string
+	GroupID  *int64
+	TagID    *int64
+	Status   string
 	Critical *bool
-	Sort    string
-	Desc    bool
-	Limit   int
-	Offset  int
+	Sort     string
+	Desc     bool
+	Limit    int
+	Offset   int
 }
 
 // List returns devices and the total count.

@@ -15,13 +15,13 @@ import (
 
 // Job types.
 const (
-	TypeCheckUpdates       = "check_updates"
-	TypeInstallRouterOS    = "install_routeros"
-	TypeUpgradeRouterBOOT  = "upgrade_routerboot"
-	TypeCreateBackup       = "create_backup"
-	TypeRestoreBackup      = "restore_backup"
-	TypeReboot             = "reboot"
-	TypeRefreshInfo        = "refresh_info"
+	TypeCheckUpdates      = "check_updates"
+	TypeInstallRouterOS   = "install_routeros"
+	TypeUpgradeRouterBOOT = "upgrade_routerboot"
+	TypeCreateBackup      = "create_backup"
+	TypeRestoreBackup     = "restore_backup"
+	TypeReboot            = "reboot"
+	TypeRefreshInfo       = "refresh_info"
 )
 
 // Job statuses.
@@ -262,9 +262,9 @@ func (e *Engine) Events(ctx context.Context, jobID string, limit int) ([]Event, 
 
 // QueueState describes the update queue pause flag.
 type QueueState struct {
-	Paused     bool   `json:"paused"`
-	Reason     string `json:"reason"`
-	PausedAt   int64  `json:"paused_at"`
+	Paused   bool   `json:"paused"`
+	Reason   string `json:"reason"`
+	PausedAt int64  `json:"paused_at"`
 }
 
 // QueueState returns the persisted queue state.
