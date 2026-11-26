@@ -1,0 +1,67 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste real IP addresses, passwords, tokens, serial numbers or
+        configuration exports. Replace them with placeholders.
+
+        For security problems use the private reporting channel described in
+        SECURITY.md, not a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: AshTik version
+      description: Output of `ashtik version` or the image tag.
+      placeholder: 0.1.0-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Docker Compose
+        - Binary on a host
+        - Proxmox LXC
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: routeros
+    attributes:
+      label: RouterOS version and model
+      description: Only if the issue involves a specific device.
+      placeholder: hEX S, RouterOS 7.16.1
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the relevant log lines with secrets removed.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Devices
+        2. Add a router at 198.51.100.10
+        3. ...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed credentials, addresses and serial numbers from the text above
+          required: true
+        - label: I searched existing issues for the same problem
+          required: true

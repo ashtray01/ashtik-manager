@@ -37,12 +37,6 @@ const (
 	StatusRequiresAttention = "requires_attention"
 )
 
-// Active statuses occupy the device lock.
-var activeStatuses = []string{
-	StatusPending, StatusScheduled, StatusRunning,
-	StatusWaitingForDevice, StatusVerifying,
-}
-
 // Exclusive job types may only run one at a time across the whole fleet.
 var ExclusiveTypes = map[string]bool{
 	TypeInstallRouterOS:   true,

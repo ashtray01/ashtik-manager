@@ -215,7 +215,7 @@ func (s *Service) sendSMTP(ctx context.Context, cfg map[string]any, n Notificati
 			done <- err
 			return
 		}
-		defer client.Close()
+		defer func() { _ = client.Close() }()
 		if tlsMode == "starttls" {
 			if ok, _ := client.Extension("STARTTLS"); !ok {
 				done <- fmt.Errorf("SMTP server does not support STARTTLS")

@@ -23,11 +23,6 @@ func ParseClock(v string) (int, int, error) {
 	return h, m, nil
 }
 
-func atClock(day time.Time, clock string) time.Time {
-	h, m, _ := ParseClock(clock)
-	return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, day.Location())
-}
-
 // Window describes a maintenance window. When End <= Start the window crosses
 // midnight and belongs to the day it starts on.
 type Window struct {

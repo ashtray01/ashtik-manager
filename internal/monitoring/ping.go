@@ -104,7 +104,7 @@ func (p *ICMPPinger) Ping(ctx context.Context, host string, count int) (*float64
 	if err != nil {
 		return nil, 100, ErrICMPUnavailable
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 

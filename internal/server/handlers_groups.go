@@ -1,9 +1,7 @@
 package server
 
 import (
-	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -217,9 +215,3 @@ func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 // preflightRestore is a small helper used by the restore handler.
-func (s *Server) restoreDeviceLabel(name, host string) string {
-	if strings.TrimSpace(name) == "" {
-		return host
-	}
-	return fmt.Sprintf("%s (%s)", name, host)
-}

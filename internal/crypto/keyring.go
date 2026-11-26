@@ -163,7 +163,7 @@ func WriteKeyFile(path string, key []byte) error {
 		return fmt.Errorf("create temporary key file: %w", err)
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	defer func() { _ = os.Remove(tmpName) }()
 
 	if err := tmp.Chmod(0o600); err != nil {
 		tmp.Close()

@@ -131,7 +131,7 @@ func ParseKeyValue(out string) map[string]string {
 			continue
 		}
 		var key, value string
-		if i := strings.Index(line, ":"); i > 0 && (strings.Index(line, "=") == -1 || i < strings.Index(line, "=")) {
+		if i := strings.Index(line, ":"); i > 0 && (!strings.Contains(line, "=") || i < strings.Index(line, "=")) {
 			key = strings.TrimSpace(line[:i])
 			value = strings.TrimSpace(line[i+1:])
 		} else if i := strings.Index(line, "="); i > 0 {
@@ -150,7 +150,7 @@ func ParseKeyValue(out string) map[string]string {
 
 func isValidKey(k string) bool {
 	for _, r := range k {
-		if !(r == '-' || r == '_' || r == '.' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
+		if r != '-' && r != '_' && r != '.' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
 			return false
 		}
 	}
@@ -345,15 +345,6 @@ func fieldInt(fields map[string]string, names ...string) int64 {
 		return n
 	}
 	return 0
-}
-
-func fieldFloatPtr(fields map[string]string, names ...string) *float64 {
-	if v := Field(fields, names...); v != "" {
-		if f, ok := ParsePercent(v); ok {
-			return &f
-		}
-	}
-	return nil
 }
 
 // LooksLikeError reports whether RouterOS output indicates a failed command.

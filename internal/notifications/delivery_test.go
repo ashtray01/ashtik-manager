@@ -79,7 +79,9 @@ func TestWebhookClientRefusesLoopbackTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Do(req); err == nil {
+	resp, err := client.Do(req)
+	if err == nil {
+		resp.Body.Close()
 		t.Fatal("loopback webhook target was accepted")
 	}
 	if hit {
@@ -115,7 +117,9 @@ func TestWebhookClientRefusesNonHTTPScheme(t *testing.T) {
 	}
 	// Port 1 has nothing listening; the point is that the dial goes through the
 	// guarded resolver rather than being rejected for the wrong reason.
-	if _, err := client.Do(req); err == nil {
+	resp, err := client.Do(req)
+	if err == nil {
+		resp.Body.Close()
 		t.Fatal("connection to a dead port must fail")
 	}
 }

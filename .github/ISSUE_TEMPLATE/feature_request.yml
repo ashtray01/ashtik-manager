@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest a capability or a change in behaviour
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the operational problem first. The roadmap
+        (ROADMAP.md) lists what is deliberately out of scope for the first
+        release — firewall editing, a web terminal and arbitrary command
+        execution are among them.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you unable to do today, and what do you do instead?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: input
+    id: fleet
+    attributes:
+      label: Fleet size and models
+      description: Helps judge whether a feature is worth the complexity.
+      placeholder: 12 routers (hEX, RB4011, CCR2004), RouterOS 7.16

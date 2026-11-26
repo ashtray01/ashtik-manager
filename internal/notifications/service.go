@@ -83,7 +83,6 @@ type Service struct {
 	events   events.Publisher
 	logger   *slog.Logger
 
-	mu     sync.Mutex
 	wake   chan struct{}
 	ctx    context.Context
 	cancel context.CancelFunc

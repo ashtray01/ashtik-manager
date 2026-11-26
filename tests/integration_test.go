@@ -42,7 +42,7 @@ func newTestApp(t *testing.T) (*app.App, *httptest.Server, *http.Client, string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { application.Close() })
+	t.Cleanup(func() { _ = application.Close() })
 	srv := httptest.NewServer(application.ServerHandler())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -151,7 +151,7 @@ func TestSetupLoginAndAdministration(t *testing.T) {
 	if status != 200 {
 		t.Fatalf("settings update: %d", status)
 	}
-	status, body, _ = doJSON(t, client, "GET", base+"/api/settings", "", nil)
+	_, body, _ = doJSON(t, client, "GET", base+"/api/settings", "", nil)
 	values, _ := body["values"].(map[string]any)
 	if values["instance.name"] != "Test AshTik" {
 		t.Fatalf("setting not persisted: %v", values)
@@ -173,9 +173,9 @@ func TestSetupLoginAndAdministration(t *testing.T) {
 		t.Fatalf("device create: %d %v", status, body)
 	}
 	deviceID, _ := body["id"].(string)
-	status, body, _ = doJSON(t, client, "GET", base+"/api/devices", "", nil)
-	if status != 200 || !strings.Contains(string(mustJSON(body)), "gw-test") {
-		t.Fatalf("device list: %d", status)
+	listStatus, listBody, _ := doJSON(t, client, "GET", base+"/api/devices", "", nil)
+	if listStatus != 200 || !strings.Contains(string(mustJSON(listBody)), "gw-test") {
+		t.Fatalf("device list: %d", listStatus)
 	}
 
 	// CSV preview accepts BOM and flags duplicates.
@@ -233,8 +233,11 @@ func TestSetupLoginAndAdministration(t *testing.T) {
 	if status != 200 {
 		t.Fatalf("device delete: %d", status)
 	}
-	status, body, _ = doJSON(t, client, "GET", base+"/api/devices", "", nil)
-	if strings.Contains(string(mustJSON(body)), "gw-test") {
+	listStatus, listBody, _ = doJSON(t, client, "GET", base+"/api/devices", "", nil)
+	if listStatus != 200 {
+		t.Fatalf("device list after delete: %d", listStatus)
+	}
+	if strings.Contains(string(mustJSON(listBody)), "gw-test") {
 		t.Fatal("device still present after delete")
 	}
 }

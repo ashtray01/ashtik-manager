@@ -6,7 +6,6 @@ import (
 	"net"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/ashtik/ashtik-manager/internal/routeros"
 	"github.com/ashtik/ashtik-manager/internal/scheduler"
@@ -362,5 +361,3 @@ func unmarshalStrings(s string) []string {
 	}
 	return out
 }
-
-func nowUnix() int64 { return time.Now().Unix() }

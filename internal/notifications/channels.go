@@ -379,11 +379,11 @@ func validateChannel(kind string, cfg map[string]any) (map[string]any, error) {
 	case KindTelegram:
 		token := cfgString(out, "bot_token")
 		if !telegramTokenRe.MatchString(token) {
-			return nil, fmt.Errorf("Telegram bot token is invalid")
+			return nil, fmt.Errorf("telegram bot token is invalid")
 		}
 		chat := cfgString(out, "chat_id")
 		if chat == "" {
-			return nil, fmt.Errorf("Telegram chat ID is required")
+			return nil, fmt.Errorf("telegram chat ID is required")
 		}
 		if proxy := cfgString(out, "proxy_url"); proxy != "" {
 			u, err := url.Parse(proxy)

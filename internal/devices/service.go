@@ -563,7 +563,7 @@ func (s *Service) TestConnection(ctx context.Context, host string, port int, use
 	if err != nil {
 		return Preview{}, err
 	}
-	defer t.Close()
+	defer func() { _ = t.Close() }()
 
 	if err := t.Connect(ctx); err != nil {
 		return Preview{}, err
@@ -618,7 +618,7 @@ func (s *Service) Scan(ctx context.Context, id string) (Preview, error) {
 	if err != nil {
 		return Preview{}, err
 	}
-	defer t.Close()
+	defer func() { _ = t.Close() }()
 	if err := t.Connect(ctx); err != nil {
 		return Preview{}, err
 	}
@@ -667,7 +667,7 @@ func (s *Service) ApproveHostKey(ctx context.Context, id, fingerprint string, me
 	if err != nil {
 		return err
 	}
-	defer t.Close()
+	defer func() { _ = t.Close() }()
 	if err := t.Connect(ctx); err != nil {
 		return err
 	}

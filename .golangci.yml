@@ -1,0 +1,44 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - misspell
+    - unconvert
+  settings:
+    misspell:
+      # RouterOS is the vendor's product name, not a typo of "routers".
+      ignore-rules:
+        - routeros
+        - RouterOS
+        - RouterBOOT
+        - routerboot
+        - MikroTik
+        - mikrotik
+        - WinBox
+    errcheck:
+      # Closing a file, statement, rows, transaction or connection is the one
+      # case where the idiomatic Go answer is to ignore the error: nothing can
+      # be done about it at that point. Every other unchecked error still fails
+      # the build.
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Rows).Close
+        - (*database/sql.Stmt).Close
+        - (*database/sql.Tx).Rollback
+        - (net.Conn).Close
+        - (net.Listener).Close
+        - (io.ReadCloser).Close
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-dirs:
+    - web

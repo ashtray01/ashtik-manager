@@ -153,7 +153,7 @@ func (s *SSHTransport) connectLocked(ctx context.Context) error {
 	}
 	// Verify the device is RouterOS, not a generic SSH server.
 	if err := s.verifyRouterOS(ctx); err != nil {
-		s.client.Close()
+		_ = s.client.Close()
 		s.client = nil
 		return err
 	}
@@ -327,7 +327,7 @@ func (s *SSHTransport) Download(ctx context.Context, remoteName string, w io.Wri
 	if err != nil {
 		return 0, err
 	}
-	defer sc.Close()
+	defer func() { _ = sc.Close() }()
 
 	var src *sftp.File
 	for _, candidate := range s.downloadCandidates(remoteName) {
@@ -340,7 +340,7 @@ func (s *SSHTransport) Download(ctx context.Context, remoteName string, w io.Wri
 	if src == nil {
 		return 0, &Error{Kind: KindCommand, Op: "sftp-open", Message: "file not found on device", Command: remoteName}
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 
 	done := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
@@ -371,7 +371,7 @@ func (s *SSHTransport) Upload(ctx context.Context, remoteName string, r io.Reade
 	if err != nil {
 		return err
 	}
-	defer sc.Close()
+	defer func() { _ = sc.Close() }()
 
 	var dst *sftp.File
 	for _, candidate := range []string{remoteName, "/" + remoteName, "/flash/" + remoteName} {
@@ -384,7 +384,7 @@ func (s *SSHTransport) Upload(ctx context.Context, remoteName string, r io.Reade
 	if dst == nil {
 		return &Error{Kind: KindCommand, Op: "sftp-create", Message: "cannot create file on device", Command: remoteName}
 	}
-	defer dst.Close()
+	defer func() { _ = dst.Close() }()
 
 	done := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {

@@ -79,9 +79,7 @@ func (s *Service) SetDependencies(ctx context.Context, deviceID string, dependsO
 		edges[from] = append(edges[from], to)
 	}
 	rows.Close()
-	for _, dep := range clean {
-		edges[deviceID] = append(edges[deviceID], dep)
-	}
+	edges[deviceID] = append(edges[deviceID], clean...)
 	if hasCycle(deviceID, edges) {
 		return fmt.Errorf("dependency cycle detected")
 	}

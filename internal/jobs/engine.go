@@ -337,7 +337,7 @@ func (e *Engine) finish(ctx context.Context, j Job, r *Runner, err error) {
 	defer cancel()
 
 	now := time.Now().Unix()
-	status := StatusCompleted
+	var status string
 	errMsg := ""
 	message := r.job.Message
 
