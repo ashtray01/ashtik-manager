@@ -119,8 +119,8 @@ function resultBadge(result: string): string {
         <div class="panel-body">
           <div class="detail-grid">
             <div class="detail-item"><div class="detail-label">{{ t('device.rosVersion') }}</div><div class="detail-value mono">{{ update?.installed_version || info?.ros_version || '—' }}</div></div>
-            <div class="detail-item"><div class="detail-label">{{ t('updates.deviceChannel') }}</div><div class="detail-value">{{ update?.policy_channel || device.channel }}</div></div>
-            <div class="detail-item"><div class="detail-label">{{ t('updates.actual') }}</div><div class="detail-value">{{ update?.actual_channel || '—' }}</div></div>
+            <div class="detail-item"><div class="detail-label">{{ t('updates.policyChannel') }}</div><div class="detail-value">{{ update?.policy_channel || device.channel }}</div></div>
+            <div class="detail-item"><div class="detail-label">{{ t('updates.deviceChannel') }}</div><div class="detail-value">{{ update?.actual_channel || '—' }}</div></div>
             <div class="detail-item"><div class="detail-label">{{ t('updates.auto') }}</div><div class="detail-value">{{ device.auto_update ? t('common.yes') : t('common.no') }}</div></div>
           </div>
         </div>
