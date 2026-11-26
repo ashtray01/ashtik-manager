@@ -65,7 +65,7 @@ func UnifiedDiff(nameA, nameB, a, b string, contextLines int) string {
 func BuildDiffLines(nameA, nameB string, edits []edit, contextLines int) []DiffLine {
 	out := []DiffLine{}
 	if len(edits) == 0 {
-		return []DiffLine{{Kind: DiffFile, Text: "--- " + nameA}, {Kind: DiffFile, Text: "+++ " + nameB}}
+		return nil
 	}
 
 	// Determine which edit indices are changes.
@@ -76,11 +76,7 @@ func BuildDiffLines(nameA, nameB string, edits []edit, contextLines int) []DiffL
 		}
 	}
 	if len(changed) == 0 {
-		out = append(out,
-			DiffLine{Kind: DiffFile, Text: "--- " + nameA},
-			DiffLine{Kind: DiffFile, Text: "+++ " + nameB},
-		)
-		return out
+		return nil
 	}
 
 	// Group changes that are within 2*context of each other.
