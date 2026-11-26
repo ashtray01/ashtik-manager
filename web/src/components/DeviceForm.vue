@@ -150,17 +150,35 @@ const preview = ref<Preview | null>(null)
 const approved = ref(false)
 const scanResult = ref<Preview | null>(null)
 const approving = ref(false)
+// showErrors turns on inline messages. It is set by the first save attempt so
+// the form does not shout at an administrator who is still typing.
+const showErrors = ref(false)
+// saveUnverified lets a router that cannot be reached right now be recorded.
+// Such a device is saved with monitoring off and no approved host key.
+const saveUnverified = ref(false)
 
 const editing = computed(() => Boolean(props.device))
 const title = computed(() => (editing.value ? t('devices.edit') : t('devices.add')))
 const hostChanged = computed(
   () => Boolean(props.device) && (form.host !== props.device?.host || form.port !== props.device?.port),
 )
-const canSave = computed(() => {
-  if (busy.value) return false
-  if (editing.value) return true
-  return Boolean(preview.value?.compatible && approved.value && form.password)
-})
+
+// verified is the gate the specification puts in front of saving: the device
+// answered, it is RouterOS 7, and the administrator confirmed the fingerprint.
+const verified = computed(() => Boolean(preview.value?.compatible && approved.value))
+
+const fieldValid = computed(() => ({
+  name: form.name.trim().length > 0,
+  host: form.host.trim().length > 0,
+  username: form.username.trim().length > 0,
+  port: form.port >= 1 && form.port <= 65535,
+  password: editing.value || form.password.length > 0,
+}))
+const formValid = computed(() => Object.values(fieldValid.value).every(Boolean))
+
+function invalid(field: keyof typeof fieldValid.value): boolean {
+  return showErrors.value && !fieldValid.value[field]
+}
 
 function resetState() {
   Object.assign(form, props.device ? fromDevice(props.device) : emptyForm())
@@ -170,6 +188,8 @@ function resetState() {
   scanResult.value = null
   busy.value = false
   testing.value = false
+  showErrors.value = false
+  saveUnverified.value = false
 }
 
 watch(
@@ -182,21 +202,18 @@ watch(
 
 function validate(): boolean {
   error.value = ''
-  if (!form.name.trim() || !form.host.trim() || !form.username.trim()) {
-    error.value = t('common.required')
+  showErrors.value = true
+  if (!formValid.value) {
+    error.value = t('common.fixFields')
     return false
   }
-  if (form.port < 1 || form.port > 65535) {
-    error.value = t('common.error')
-    return false
-  }
-  if (!editing.value && !form.password) {
-    error.value = t('devices.passwordNotSet')
-    return false
-  }
-  if (!editing.value && (!preview.value || !approved.value)) {
+  if (!editing.value && !verified.value && !saveUnverified.value) {
     error.value = t('devices.testRequired')
     return false
+  }
+  if (!editing.value && saveUnverified.value && !verified.value && form.monitoring_enabled) {
+    // Nothing can be polled before the fingerprint is approved.
+    form.monitoring_enabled = false
   }
   return true
 }
@@ -265,6 +282,9 @@ async function save() {
   if (!validate()) return
   busy.value = true
   error.value = ''
+  // A device saved without verification keeps monitoring off; the payload must
+  // not claim otherwise.
+  const unverified = !editing.value && !verified.value
   const payload: Record<string, unknown> = {
     name: form.name.trim(),
     host: form.host.trim(),
@@ -274,7 +294,7 @@ async function save() {
     group_id: form.group_id,
     clear_group: form.group_id === null,
     tag_ids: form.tag_ids,
-    monitoring_enabled: form.monitoring_enabled,
+    monitoring_enabled: unverified ? false : form.monitoring_enabled,
     poll_interval: form.poll_interval,
     check_interval: form.check_interval,
     info_interval: form.info_interval,
@@ -300,7 +320,7 @@ async function save() {
     check_targets: splitList(form.check_targets),
   }
   if (form.password) payload.password = form.password
-  if (!editing.value && preview.value) {
+  if (!editing.value && !unverified && preview.value) {
     payload.host_key = preview.value.host_key
     payload.host_key_fingerprint = preview.value.fingerprint
   }
@@ -337,19 +357,58 @@ async function save() {
         <div class="form-grid two">
           <div class="field">
             <label class="label" for="df-name">{{ t('devices.fields.name') }}</label>
-            <input id="df-name" v-model="form.name" class="input" required maxlength="100" />
+            <input
+              id="df-name"
+              v-model="form.name"
+              class="input"
+              :class="{ 'is-invalid': invalid('name') }"
+              :aria-invalid="invalid('name')"
+              required
+              maxlength="100"
+            />
+            <span v-if="invalid('name')" class="field-error">{{ t('common.required') }}</span>
           </div>
           <div class="field">
             <label class="label" for="df-host">{{ t('devices.fields.host') }}</label>
-            <input id="df-host" v-model="form.host" class="input mono" required placeholder="192.168.88.1" />
+            <input
+              id="df-host"
+              v-model="form.host"
+              class="input mono"
+              :class="{ 'is-invalid': invalid('host') }"
+              :aria-invalid="invalid('host')"
+              required
+              placeholder="192.168.88.1"
+            />
+            <span v-if="invalid('host')" class="field-error">{{ t('common.required') }}</span>
           </div>
           <div class="field">
             <label class="label" for="df-port">{{ t('devices.fields.port') }}</label>
-            <input id="df-port" v-model.number="form.port" class="input" type="number" min="1" max="65535" required />
+            <input
+              id="df-port"
+              v-model.number="form.port"
+              class="input"
+              :class="{ 'is-invalid': invalid('port') }"
+              :aria-invalid="invalid('port')"
+              type="number"
+              min="1"
+              max="65535"
+              required
+            />
+            <span v-if="invalid('port')" class="field-error">{{ t('devices.portRange') }}</span>
           </div>
           <div class="field">
             <label class="label" for="df-user">{{ t('devices.fields.username') }}</label>
-            <input id="df-user" v-model="form.username" class="input" required maxlength="64" autocomplete="off" />
+            <input
+              id="df-user"
+              v-model="form.username"
+              class="input"
+              :class="{ 'is-invalid': invalid('username') }"
+              :aria-invalid="invalid('username')"
+              required
+              maxlength="64"
+              autocomplete="off"
+            />
+            <span v-if="invalid('username')" class="field-error">{{ t('common.required') }}</span>
           </div>
           <div class="field">
             <label class="label" for="df-pass">{{ t('devices.fields.password') }}</label>
@@ -357,11 +416,14 @@ async function save() {
               id="df-pass"
               v-model="form.password"
               class="input"
+              :class="{ 'is-invalid': invalid('password') }"
+              :aria-invalid="invalid('password')"
               type="password"
               autocomplete="new-password"
               :required="!editing"
             />
-            <span class="hint">{{ editing ? t('devices.passwordKeep') : t('devices.passwordNotSet') }}</span>
+            <span v-if="invalid('password')" class="field-error">{{ t('common.required') }}</span>
+            <span v-else class="hint">{{ editing ? t('devices.passwordKeep') : t('devices.passwordNotSet') }}</span>
           </div>
           <div class="field">
             <label class="label" for="df-group">{{ t('devices.fields.group') }}</label>
@@ -413,6 +475,7 @@ async function save() {
           </div>
         </div>
         <div v-else>
+          <p class="hint" style="margin: 0 0 8px">{{ t('devices.testRequired') }}</p>
           <div class="row row-wrap">
             <button class="btn" type="button" :disabled="testing || !form.password" @click="testConnection">
               <span v-if="testing" class="spinner" />
@@ -425,7 +488,7 @@ async function save() {
             <div class="kv">
               <dt>{{ t('common.model') }}</dt>
               <dd>{{ preview.model || preview.board_name || '—' }}</dd>
-              <dt>{{ t('device.serial') }}</dt>
+              <dt>{{ t('devices.serial') }}</dt>
               <dd class="mono">{{ preview.serial || '—' }}</dd>
               <dt>{{ t('common.version') }}</dt>
               <dd class="mono">{{ preview.version }}</dd>
@@ -437,6 +500,16 @@ async function save() {
               <input v-model="approved" type="checkbox" />
               <span>{{ t('devices.fingerprintHint') }}</span>
             </label>
+          </div>
+
+          <!-- A router that cannot be reached right now can still be recorded;
+               it is saved with monitoring off and no approved host key. -->
+          <label v-if="!preview" class="check" style="margin-top: 10px">
+            <input v-model="saveUnverified" type="checkbox" />
+            <span>{{ t('devices.saveUnverified') }}</span>
+          </label>
+          <div v-if="saveUnverified && !preview" class="notice warning" style="margin-top: 8px; display: block">
+            {{ t('devices.saveUnverifiedHint') }}
           </div>
         </div>
       </fieldset>
@@ -552,7 +625,7 @@ async function save() {
 
     <template #footer>
       <button class="btn" type="button" @click="emit('update:modelValue', false)">{{ t('common.cancel') }}</button>
-      <button class="btn btn-primary" type="button" :disabled="busy || !canSave" @click="save">
+      <button class="btn btn-primary" type="button" :disabled="busy" @click="save">
         <span v-if="busy" class="spinner" />
         <Save v-else :size="15" />
         {{ editing ? t('devices.saveDevice') : t('devices.createDevice') }}

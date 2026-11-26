@@ -503,6 +503,21 @@ button {
   color: var(--text-3);
 }
 
+/* A field the administrator must fix before the form can be saved. */
+.input.is-invalid,
+.select.is-invalid,
+.textarea.is-invalid {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.input.is-invalid:focus,
+.select.is-invalid:focus,
+.textarea.is-invalid:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger-soft);
+}
+
 .hint {
   font-size: var(--fs-xs);
   color: var(--text-3);

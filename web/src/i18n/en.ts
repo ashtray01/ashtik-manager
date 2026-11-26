@@ -71,6 +71,7 @@ export default {
     retry: 'Retry',
     copyError: 'Copy error',
     required: 'Required',
+    fixFields: 'Fill in the highlighted fields.',
     confirmDelete: 'Delete {name}?',
     irreversible: 'This action cannot be undone.',
   },
@@ -242,6 +243,10 @@ export default {
     checkTargetsHint: 'These addresses must respond before an update or reboot.',
     tagsHint: 'Assign tags for filtering and grouping.',
     testRequired: 'Test the connection and approve the SSH fingerprint before saving.',
+    portRange: 'Port must be 1–65535',
+    saveUnverified: 'Add without verification',
+    saveUnverifiedHint:
+      'The device is saved with monitoring off and without an approved host key, so nothing is polled. Scan and approve the fingerprint in the device settings to enable monitoring.',
     fingerprintVerified: 'I verified this fingerprint with the device',
     manageGroups: 'Branches and tags',
     groups: 'Branches',
