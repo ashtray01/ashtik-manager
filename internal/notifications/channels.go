@@ -392,6 +392,14 @@ func validateChannel(kind string, cfg map[string]any) (map[string]any, error) {
 			}
 		}
 	case KindWebhook:
+		// Older configurations used "secret"; the signer reads "hmac_secret".
+		// Normalise so both keep signing.
+		if cfgString(out, "hmac_secret") == "" {
+			if legacy := cfgString(out, "secret"); legacy != "" {
+				out["hmac_secret"] = legacy
+				delete(out, "secret")
+			}
+		}
 		raw := cfgString(out, "url")
 		u, err := url.Parse(raw)
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {

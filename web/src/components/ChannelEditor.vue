@@ -147,7 +147,7 @@ function buildConfig(): Record<string, unknown> | null {
     error.value = t('channels.webhook.headers') + ': JSON'
     return null
   }
-  if (webhook.secret) config.secret = webhook.secret
+  if (webhook.secret) config.hmac_secret = webhook.secret
   return config
 }
 
