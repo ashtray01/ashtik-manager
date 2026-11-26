@@ -1,0 +1,371 @@
+package routeros_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	. "github.com/ashtik/ashtik-manager/internal/routeros"
+	"github.com/ashtik/ashtik-manager/internal/routeros/mock"
+)
+
+func TestSanitize(t *testing.T) {
+	in := "\x1b[32mname\x1b[0m: gw\r\nline2\rline3\x00"
+	got := Sanitize(in)
+	if strings.Contains(got, "\x1b") || strings.Contains(got, "\r") || strings.Contains(got, "\x00") {
+		t.Fatalf("not sanitised: %q", got)
+	}
+	if got != "name: gw\nline2\nline3" {
+		t.Fatalf("unexpected: %q", got)
+	}
+}
+
+func TestParseRecords(t *testing.T) {
+	records := ParseRecords(mock.Interfaces)
+	if len(records) != 4 {
+		t.Fatalf("expected 4 records, got %d: %+v", len(records), records)
+	}
+	first := records[0]
+	if first.Fields["name"] != "ether1" {
+		t.Fatalf("name: %q", first.Fields["name"])
+	}
+	if !strings.Contains(first.Flags, "R") {
+		t.Fatalf("flags: %q", first.Flags)
+	}
+	if first.Fields["rx-byte"] != "84577213312" {
+		t.Fatalf("rx-byte: %q", first.Fields["rx-byte"])
+	}
+	if first.Fields["mac-address"] != "48:A9:8A:00:11:01" {
+		t.Fatalf("mac: %q", first.Fields["mac-address"])
+	}
+	if records[3].Fields["name"] != "wg0" || !strings.Contains(records[3].Flags, "X") {
+		t.Fatalf("wg0 not parsed: %+v", records[3])
+	}
+}
+
+func TestParseRecordsComments(t *testing.T) {
+	out := ` 0 R ;;; uplink to ISP
+      name="ether1" rx-byte=10
+ 1 X ;;; unused
+      name="ether2" rx-byte=0`
+	records := ParseRecords(out)
+	if len(records) != 2 {
+		t.Fatalf("expected 2 records, got %d", len(records))
+	}
+	if records[0].Comment != "uplink to ISP" || !strings.Contains(records[0].Flags, "R") {
+		t.Fatalf("comment/flags: %+v", records[0])
+	}
+	if records[0].Fields["name"] != "ether1" {
+		t.Fatalf("field: %+v", records[0].Fields)
+	}
+}
+
+func TestParseSize(t *testing.T) {
+	cases := map[string]int64{
+		"1MiB":    1 << 20,
+		"1024KiB": 1 << 20,
+		"1GiB":    1 << 30,
+		"100MB":   100_000_000,
+		"512":     512,
+		"1.5MiB":  1572864,
+	}
+	for in, want := range cases {
+		got, ok := ParseSize(in)
+		if !ok || got != want {
+			t.Fatalf("%q: got %d ok=%v want %d", in, got, ok, want)
+		}
+	}
+}
+
+func TestParseDuration(t *testing.T) {
+	cases := map[string]int64{
+		"1w2d3h4m5s": 788645,
+		"2d3h4m5s":   183845,
+		"5m30s":      330,
+		"01:02:03":   3723,
+	}
+	for in, want := range cases {
+		got, ok := ParseDuration(in)
+		if !ok || got != want {
+			t.Fatalf("%q: got %d ok=%v want %d", in, got, ok, want)
+		}
+	}
+}
+
+func TestParseKeyValue(t *testing.T) {
+	kv := ParseKeyValue(mock.ResourceRB5009)
+	if kv["version"] != "7.16.2 (stable)" {
+		t.Fatalf("version: %q", kv["version"])
+	}
+	if kv["board-name"] != "RB5009UG+S+" {
+		t.Fatalf("board-name: %q", kv["board-name"])
+	}
+	if kv["uptime"] != "3w4d5h6m7s" {
+		t.Fatalf("uptime: %q", kv["uptime"])
+	}
+}
+
+func TestClientSystem(t *testing.T) {
+	m := mock.HealthyDevice()
+	c := NewClient(m)
+
+	info, err := c.System(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Identity != "gw-office" {
+		t.Fatalf("identity: %q", info.Identity)
+	}
+	if info.Resource.Version != "7.16.2 (stable)" {
+		t.Fatalf("version: %q", info.Resource.Version)
+	}
+	if info.Resource.TotalMemory != 1<<30 {
+		t.Fatalf("total memory: %d", info.Resource.TotalMemory)
+	}
+	if info.Resource.CPUCount != 4 || info.Resource.CPUFrequency != 1400 {
+		t.Fatalf("cpu: %+v", info.Resource)
+	}
+	if info.Resource.CPULoad == nil || *info.Resource.CPULoad != 7 {
+		t.Fatalf("cpu load: %+v", info.Resource.CPULoad)
+	}
+	if info.Resource.UptimeSeconds != 3*604800+4*86400+5*3600+6*60+7 {
+		t.Fatalf("uptime seconds: %d", info.Resource.UptimeSeconds)
+	}
+	if info.RouterBOOT == nil || info.RouterBOOT.Serial != "HEA123456AB" {
+		t.Fatalf("routerboard: %+v", info.RouterBOOT)
+	}
+	if len(info.Packages) != 3 {
+		t.Fatalf("packages: %+v", info.Packages)
+	}
+	if !info.Packages[2].Disabled {
+		t.Fatalf("expected disabled container package: %+v", info.Packages[2])
+	}
+	if HealthNumber(info.Health, "temperature") == nil || *HealthNumber(info.Health, "temperature") != 41 {
+		t.Fatalf("temperature: %v", HealthNumber(info.Health, "temperature"))
+	}
+	if err := CheckCompatible(info.Resource.Version); err != nil {
+		t.Fatalf("compatibility: %v", err)
+	}
+}
+
+func TestClientInterfaces(t *testing.T) {
+	m := mock.HealthyDevice()
+	c := NewClient(m)
+	list, err := c.Interfaces(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 4 {
+		t.Fatalf("interfaces: %d", len(list))
+	}
+	if list[0].Name != "ether1" || list[0].LinkSpeed != 1000 {
+		t.Fatalf("ether1: %+v", list[0])
+	}
+	if list[1].LinkSpeed != 100 {
+		t.Fatalf("ether2 speed: %+v", list[1])
+	}
+	if list[0].RxBytes == nil || *list[0].RxBytes != 84577213312 {
+		t.Fatalf("rx bytes: %+v", list[0].RxBytes)
+	}
+	if list[3].Disabled != true {
+		t.Fatalf("wg0 disabled: %+v", list[3])
+	}
+}
+
+func TestClientInterfacesWithoutCounters(t *testing.T) {
+	m := mock.New().
+		SetOutput(CmdInterfaces, ` 0 R name="ether1" type="ether" mtu=1500 running=yes disabled=no`).
+		SetError(CmdEthernet, NewError(KindUnsupported, "exec", "no such command", nil))
+	c := NewClient(m)
+	list, err := c.Interfaces(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].RxBytes != nil {
+		t.Fatalf("counters must be nil when unavailable: %+v", list)
+	}
+}
+
+func TestClientUpdateAvailable(t *testing.T) {
+	m := mock.HealthyDevice()
+	m.SetOutput(CmdUpdatePrint, mock.UpdateAvailable)
+	c := NewClient(m)
+
+	st, err := c.CheckForUpdates(context.Background(), 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.LatestVersion != "7.16.4" {
+		t.Fatalf("latest: %q", st.LatestVersion)
+	}
+	if down, _ := IsDowngrade(st.InstalledVersion, st.LatestVersion); down {
+		t.Fatal("must not be a downgrade")
+	}
+}
+
+func TestCheckForUpdatesWaitsForCompletion(t *testing.T) {
+	m := mock.HealthyDevice()
+	m.SetHandler(func(command string, call int) (string, error) {
+		switch command {
+		case CmdUpdateCheck:
+			return "", nil
+		case CmdUpdatePrint:
+			// First two polls report "checking", then the result appears.
+			if call <= 2 {
+				return mock.UpdateChecking, nil
+			}
+			return mock.UpdateAvailable, nil
+		}
+		return mock.HealthyDeviceOut(command)
+	})
+	c := NewClient(m)
+	st, err := c.CheckForUpdates(context.Background(), 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.LatestVersion != "7.16.4" {
+		t.Fatalf("latest: %q", st.LatestVersion)
+	}
+	// check + 3 prints
+	if len(m.Executed()) < 4 {
+		t.Fatalf("expected polling, executed: %v", m.Executed())
+	}
+}
+
+func TestCheckForUpdatesTimeout(t *testing.T) {
+	m := mock.HealthyDevice()
+	m.SetHandler(func(command string, call int) (string, error) {
+		switch command {
+		case CmdUpdateCheck:
+			return "", nil
+		case CmdUpdatePrint:
+			return mock.UpdateChecking, nil
+		}
+		return "", NewError(KindUnsupported, "exec", "not mocked", nil)
+	})
+	c := NewClient(m)
+	start := time.Now()
+	_, err := c.CheckForUpdates(context.Background(), 1500*time.Millisecond)
+	if err == nil {
+		t.Fatal("expected timeout")
+	}
+	if !IsKind(err, KindTimeout) {
+		t.Fatalf("expected timeout kind, got %v", err)
+	}
+	if time.Since(start) > 6*time.Second {
+		t.Fatal("timeout not respected")
+	}
+}
+
+func TestCheckForUpdatesReportsDeviceError(t *testing.T) {
+	m := mock.HealthyDevice()
+	m.SetHandler(func(command string, call int) (string, error) {
+		switch command {
+		case CmdUpdateCheck:
+			return "", nil
+		case CmdUpdatePrint:
+			return "channel: long-term\ninstalled-version: 7.16.2\nlatest-version:\nstatus: could not get update status", nil
+		}
+		return "", NewError(KindUnsupported, "exec", "not mocked", nil)
+	})
+	c := NewClient(m)
+	_, err := c.CheckForUpdates(context.Background(), 5*time.Second)
+	if err == nil || IsKind(err, KindTimeout) {
+		t.Fatalf("expected device error, got %v", err)
+	}
+}
+
+func TestClientVPNRedactsSecrets(t *testing.T) {
+	m := mock.HealthyDevice()
+	m.SetOutput(CmdWireGuardPeers, ` 0 interface="wg0" public-key="PUB" private-key="SECRET-KEY" 
+     preshared-key="PSK" endpoint-address="203.0.113.5" endpoint-port=51820`)
+	c := NewClient(m)
+	peers, err := c.VPN(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(peers) == 0 {
+		t.Fatal("expected peers")
+	}
+	for _, p := range peers {
+		blob := p.Kind + p.Name + p.Interface + p.Remote + p.Local + p.State + p.Uptime + p.Comment
+		if strings.Contains(blob, "SECRET") || strings.Contains(blob, "PSK") {
+			t.Fatalf("secret leaked: %+v", p)
+		}
+	}
+}
+
+func TestClientLogs(t *testing.T) {
+	m := mock.HealthyDevice()
+	c := NewClient(m)
+	logs, err := c.Logs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 2 {
+		t.Fatalf("logs: %+v", logs)
+	}
+	if !strings.Contains(logs[0].Message, "logged in") {
+		t.Fatalf("message: %+v", logs[0])
+	}
+	if logs[0].Topics != "system,info" {
+		t.Fatalf("topics: %+v", logs[0])
+	}
+}
+
+func TestClientFileStat(t *testing.T) {
+	m := mock.HealthyDevice()
+	m.SetOutput("/file print detail without-paging", mock.Files)
+	c := NewClient(m)
+	fs, err := c.FileStat(context.Background(), "config.backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs.Size != 204800 {
+		t.Fatalf("size: %d", fs.Size)
+	}
+	if _, err := c.FileStat(context.Background(), "missing.backup"); err == nil {
+		t.Fatal("expected not found")
+	}
+}
+
+func TestBackupCommandValidation(t *testing.T) {
+	c := NewClient(mock.New())
+	if err := c.BackupSave(context.Background(), "../evil", "aaaaaaaaaaaaaaaaaaaaaaaa"); err == nil {
+		t.Fatal("path traversal must be rejected")
+	}
+	if err := c.BackupSave(context.Background(), "safe-1", "short"); err == nil {
+		t.Fatal("weak password must be rejected")
+	}
+	if err := c.ExportSave(context.Background(), "a/b"); err == nil {
+		t.Fatal("slash must be rejected")
+	}
+}
+
+func TestParseLogsTableFallback(t *testing.T) {
+	out := ` 0 nov/26 10:00:00 info system,info logged in from 192.168.1.2
+ 1 nov/26 09:59:00 error system,error,critical login failure`
+	entries := ParseLogRecords(out, 1000)
+	if len(entries) != 2 {
+		t.Fatalf("entries: %+v", entries)
+	}
+	if entries[0].Time != "nov/26 10:00:00" || entries[0].Topics != "system,info" {
+		t.Fatalf("entry: %+v", entries[0])
+	}
+}
+
+func TestLooksLikeError(t *testing.T) {
+	cases := map[string]bool{
+		"failure: bad command name":   true,
+		"syntax error at line 1":      true,
+		" 0 R name=\"ether1\"":        false,
+		"":                            false,
+	}
+	for in, want := range cases {
+		got, _ := LooksLikeError(in)
+		if got != want {
+			t.Fatalf("%q: got %v want %v", in, got, want)
+		}
+	}
+}
