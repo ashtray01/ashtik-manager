@@ -76,6 +76,33 @@ docker compose exec ashtik cat /data/setup.token
 
 Open `http://<host>:8080`, complete the setup wizard, then log in.
 
+### Restarting and updating without losing data
+
+The database, the backups and the master key live in named Docker volumes, not
+in the container. The container is disposable: it can be stopped, recreated or
+replaced by a new image and the data stays.
+
+| Goal | Command | Data |
+|---|---|---|
+| Restart the process | `docker compose restart` | kept |
+| Recreate the container (same image) | `docker compose up -d --force-recreate` | kept |
+| Apply a new image | `docker compose pull && docker compose up -d` | kept |
+| Rebuild a local image | `docker compose build && docker compose up -d` | kept |
+| Stop and remove the container and network | `docker compose down` | kept |
+| **Remove everything, including the data** | `docker compose down -v` | **deleted** |
+
+`docker volume prune`, `docker system prune --volumes` and a manual
+`docker volume rm ashtik_ashtik-data` delete the data the same way `down -v`
+does. If the data disappeared after recreating the container, one of those ran —
+a plain `docker compose up -d` never removes a named volume.
+
+Data is also lost if the container is started with `docker run` instead of
+compose and no `-v` flags are given: the database then lives inside the container
+filesystem. Always start it through `compose.yaml`, or mount the three volumes
+explicitly.
+
+`make restart`, `make update` and `make down` wrap the safe variants.
+
 ## 4. Router prerequisites
 
 On each RouterOS 7 device:

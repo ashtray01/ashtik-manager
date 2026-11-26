@@ -101,6 +101,10 @@ Found by the tests written for the beta, before any release:
   and no approved host key.
 - The updates tab asked for a nonexistent `updates.actual` key (a console error
   on every render) and showed the policy channel under the device-channel label.
+- Saving settings failed with `unknown setting "crypto.verifier"`: the
+  master-key verifier stored next to the settings was returned to the browser
+  and came back on save. It is now treated as server-only state and never
+  exposed.
 
 ### Known limitations
 

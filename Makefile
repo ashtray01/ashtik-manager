@@ -36,8 +36,10 @@ help:
 	@echo "  make check      everything CI runs for a pull request"
 	@echo "  make docker     build the container image"
 	@echo "  make up         docker compose up -d"
+	@echo "  make restart    restart the container (data kept)"
+	@echo "  make update     pull the image and recreate the container (data kept)"
 	@echo "  make logs       docker compose logs -f"
-	@echo "  make down       docker compose down"
+	@echo "  make down       docker compose down (volumes kept)"
 	@echo "  make clean      remove build output"
 
 .PHONY: web
@@ -128,6 +130,17 @@ docker:
 
 .PHONY: up
 up:
+	docker compose up -d
+
+.PHONY: restart
+restart:
+	docker compose restart
+
+# Never passes -v: the database, the backups and the master key live in named
+# volumes and are meant to survive an update.
+.PHONY: update
+update:
+	docker compose pull --quiet
 	docker compose up -d
 
 .PHONY: logs
