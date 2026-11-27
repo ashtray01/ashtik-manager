@@ -53,6 +53,7 @@ const (
 	CmdUpdateCheck       = cmdUpdateCheck
 	CmdUpdateInstall     = cmdUpdateInstall
 	CmdInterfaces        = cmdInterfaces
+	CmdInterfacesPlain   = cmdInterfacesPlain
 	CmdEthernet          = cmdEthernet
 	CmdIPv4Addresses     = cmdIPv4Addresses
 	CmdIPv6Addresses     = cmdIPv6Addresses
@@ -159,11 +160,7 @@ func (c *Client) Health(ctx context.Context) map[string]string {
 	if err != nil {
 		return map[string]string{}
 	}
-	kv := ParseKeyValue(out)
-	if kv == nil {
-		return map[string]string{}
-	}
-	return kv
+	return ParseHealth(out)
 }
 
 // Packages returns installed packages.
@@ -249,7 +246,7 @@ func ParseSystemInfo(identityOut, resourceOut, routerboardOut, healthOut, packag
 	info := SystemInfo{
 		Identity: ParseKeyValue(identityOut)["name"],
 		Resource: parseResource(resourceOut),
-		Health:   ParseKeyValue(healthOut),
+		Health:   ParseHealth(healthOut),
 	}
 	if kv := ParseKeyValue(routerboardOut); len(kv) > 0 {
 		info.RouterBOOT = &RouterBoardInfo{
@@ -277,18 +274,38 @@ func ParseSystemInfo(identityOut, resourceOut, routerboardOut, healthOut, packag
 }
 
 // Interfaces returns interfaces with counters (nil when unavailable).
+//
+// RouterOS 7.16 prints interface metadata and counters in separate views:
+// /interface print detail has type, MTU, MAC and flags but no counters, and
+// /interface print stats-detail has only counters. Both are fetched and merged
+// by name.
 func (c *Client) Interfaces(ctx context.Context) ([]Interface, error) {
-	out, err := c.t.Exec(ctx, cmdInterfaces)
+	metaOut, err := c.t.Exec(ctx, cmdInterfacesPlain)
 	if err != nil {
-		if !IsKind(err, KindUnsupported) {
-			return nil, err
-		}
-		out, err = c.t.Exec(ctx, cmdInterfacesPlain)
-		if err != nil {
-			return nil, err
+		return nil, err
+	}
+	list := parseInterfaces(metaOut)
+
+	needCounters := false
+	for i := range list {
+		if list[i].RxBytes == nil || list[i].TxBytes == nil {
+			needCounters = true
+			break
 		}
 	}
-	list := parseInterfaces(out)
+	if needCounters {
+		if statsOut, err := c.t.Exec(ctx, cmdInterfaces); err == nil {
+			byName := make(map[string]int, len(list))
+			for i := range list {
+				byName[list[i].Name] = i
+			}
+			for _, r := range ParseRecords(statsOut) {
+				if i, ok := byName[Field(r.Fields, "name")]; ok {
+					applyCounters(&list[i], r.Fields)
+				}
+			}
+		}
+	}
 
 	// Link speed lives in the ethernet menu; merge it when available.
 	if out, err := c.t.Exec(ctx, cmdEthernet); err == nil {
@@ -320,29 +337,50 @@ func parseInterfaces(out string) []Interface {
 			continue
 		}
 		iface := Interface{
-			Name:      name,
-			Type:      Field(r.Fields, "type"),
-			Comment:   Field(r.Fields, "comment"),
-			MAC:       Field(r.Fields, "mac-address"),
-			MTU:       int(fieldInt(r.Fields, "actual-mtu", "mtu")),
-			Running:   fieldBool(r.Fields, "running") || strings.Contains(r.Flags, "R"),
-			Disabled:  fieldBool(r.Fields, "disabled") || strings.Contains(r.Flags, "X"),
-			Dynamic:   fieldBool(r.Fields, "dynamic") || strings.Contains(r.Flags, "D"),
-			RxBytes:   fieldIntPtr(r.Fields, "rx-byte", "fp-rx-byte"),
-			TxBytes:   fieldIntPtr(r.Fields, "tx-byte", "fp-tx-byte"),
-			RxPackets: fieldIntPtr(r.Fields, "rx-packet", "fp-rx-packet"),
-			TxPackets: fieldIntPtr(r.Fields, "tx-packet", "fp-tx-packet"),
-			RxErrors:  fieldIntPtr(r.Fields, "rx-error"),
-			TxErrors:  fieldIntPtr(r.Fields, "tx-error"),
-			RxDrops:   fieldIntPtr(r.Fields, "rx-drop"),
-			TxDrops:   fieldIntPtr(r.Fields, "tx-drop"),
+			Name:     name,
+			Type:     Field(r.Fields, "type"),
+			Comment:  Field(r.Fields, "comment"),
+			MAC:      Field(r.Fields, "mac-address"),
+			MTU:      int(fieldInt(r.Fields, "actual-mtu", "mtu")),
+			Running:  fieldBool(r.Fields, "running") || strings.Contains(r.Flags, "R"),
+			Disabled: fieldBool(r.Fields, "disabled") || strings.Contains(r.Flags, "X"),
+			Dynamic:  fieldBool(r.Fields, "dynamic") || strings.Contains(r.Flags, "D"),
 		}
+		applyCounters(&iface, r.Fields)
 		if mbps, ok := ParseSpeedMbps(Field(r.Fields, "speed")); ok {
 			iface.LinkSpeed = mbps
 		}
 		list = append(list, iface)
 	}
 	return list
+}
+
+// applyCounters copies the counters of one stats-detail record onto iface.
+func applyCounters(iface *Interface, f map[string]string) {
+	if v := fieldIntPtr(f, "rx-byte", "fp-rx-byte"); v != nil {
+		iface.RxBytes = v
+	}
+	if v := fieldIntPtr(f, "tx-byte", "fp-tx-byte"); v != nil {
+		iface.TxBytes = v
+	}
+	if v := fieldIntPtr(f, "rx-packet", "fp-rx-packet"); v != nil {
+		iface.RxPackets = v
+	}
+	if v := fieldIntPtr(f, "tx-packet", "fp-tx-packet"); v != nil {
+		iface.TxPackets = v
+	}
+	if v := fieldIntPtr(f, "rx-error"); v != nil {
+		iface.RxErrors = v
+	}
+	if v := fieldIntPtr(f, "tx-error"); v != nil {
+		iface.TxErrors = v
+	}
+	if v := fieldIntPtr(f, "rx-drop"); v != nil {
+		iface.RxDrops = v
+	}
+	if v := fieldIntPtr(f, "tx-drop"); v != nil {
+		iface.TxDrops = v
+	}
 }
 
 // UpdateStatus returns /system package update print.
@@ -683,13 +721,19 @@ func (c *Client) BackupSave(ctx context.Context, baseName, password string) erro
 	return err
 }
 
-// ExportSave creates a text export without sensitive values and returns the
-// remote file name (RouterOS appends .rsc).
+// ExportSave creates a text export without sensitive values. RouterOS appends
+// .rsc to baseName.
+//
+// RouterOS 7 hides sensitive values by default and "show-sensitive" is a flag
+// that takes no value, so "show-sensitive=no" is a syntax error. The router
+// writes such errors only to its own log and still exits 0, which surfaced as a
+// wait-file timeout instead of a command failure, so the flag must not be given
+// a value here.
 func (c *Client) ExportSave(ctx context.Context, baseName string) error {
 	if err := SafeFileName(baseName); err != nil {
 		return err
 	}
-	_, err := c.t.Exec(ctx, fmt.Sprintf("/export file=%s show-sensitive=no", baseName))
+	_, err := c.t.Exec(ctx, fmt.Sprintf("/export file=%s", baseName))
 	return err
 }
 
@@ -709,23 +753,39 @@ func (c *Client) FileStat(ctx context.Context, name string) (FileStat, error) {
 	return FileStat{}, ErrFileNotFound
 }
 
-// WaitFile polls until the file exists or the timeout expires.
+// filePollInterval is the gap between file-list reads in WaitFile.
+//
+// WaitFile polls until the file exists and its printed size has stopped
+// changing. RouterOS prints sizes in rounded, human-readable units (71.3KiB for
+// a 73014-byte file), so the size is only good enough to tell that the file
+// exists and has stopped growing; Download verifies the exact length over SFTP.
+// Two consecutive reads must agree before the file is accepted.
+const filePollInterval = time.Second
+
+// WaitFile polls until the file exists and its size has stopped changing.
 func (c *Client) WaitFile(ctx context.Context, name string, timeout time.Duration) (FileStat, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
 	deadline := time.Now().Add(timeout)
+	var last FileStat
+	seen := false
 	for {
-		if fs, err := c.FileStat(ctx, name); err == nil {
-			return fs, nil
+		if fs, err := c.FileStat(ctx, name); err == nil && fs.Size > 0 {
+			if seen && fs.Size == last.Size {
+				return fs, nil
+			}
+			last, seen = fs, true
+		} else {
+			seen = false
 		}
 		if time.Now().After(deadline) {
-			return FileStat{}, NewError(KindTimeout, "wait-file", "file did not appear on the device", nil)
+			return FileStat{}, NewError(KindTimeout, "wait-file", "file did not appear or did not finish writing on the device", nil)
 		}
 		select {
 		case <-ctx.Done():
 			return FileStat{}, &Error{Kind: KindTimeout, Op: "wait-file", Message: "cancelled", Err: ctx.Err()}
-		case <-time.After(time.Second):
+		case <-time.After(filePollInterval):
 		}
 	}
 }

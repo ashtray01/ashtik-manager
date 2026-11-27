@@ -22,7 +22,7 @@ func TestSanitize(t *testing.T) {
 }
 
 func TestParseRecords(t *testing.T) {
-	records := ParseRecords(mock.Interfaces)
+	records := ParseRecords(mock.InterfacesMeta)
 	if len(records) != 4 {
 		t.Fatalf("expected 4 records, got %d: %+v", len(records), records)
 	}
@@ -32,9 +32,6 @@ func TestParseRecords(t *testing.T) {
 	}
 	if !strings.Contains(first.Flags, "R") {
 		t.Fatalf("flags: %q", first.Flags)
-	}
-	if first.Fields["rx-byte"] != "84577213312" {
-		t.Fatalf("rx-byte: %q", first.Fields["rx-byte"])
 	}
 	if first.Fields["mac-address"] != "48:A9:8A:00:11:01" {
 		t.Fatalf("mac: %q", first.Fields["mac-address"])
@@ -58,6 +55,27 @@ func TestParseRecordsComments(t *testing.T) {
 	}
 	if records[0].Fields["name"] != "ether1" {
 		t.Fatalf("field: %+v", records[0].Fields)
+	}
+}
+
+func TestParseRecordsGroupedNumbers(t *testing.T) {
+	out := ` 0    R  name="ether1" rx-byte=262 074 258 592 tx-byte=96 210 540 783
+         rx-packet=361 486 103 tx-packet=173 340 682 rx-error=0 tx-error=0
+ 1    R  name="ether2" rx-byte=1 024 tx-byte=0`
+	records := ParseRecords(out)
+	if len(records) != 2 {
+		t.Fatalf("records: %+v", records)
+	}
+	first := records[0].Fields
+	if first["rx-byte"] != "262074258592" || first["tx-byte"] != "96210540783" {
+		t.Fatalf("grouped bytes: %+v", first)
+	}
+	if first["rx-packet"] != "361486103" || first["tx-error"] != "0" {
+		t.Fatalf("grouped packets: %+v", first)
+	}
+	second := records[1].Fields
+	if second["rx-byte"] != "1024" || second["tx-byte"] != "0" {
+		t.Fatalf("short values: %+v", second)
 	}
 }
 
@@ -175,7 +193,8 @@ func TestClientInterfaces(t *testing.T) {
 
 func TestClientInterfacesWithoutCounters(t *testing.T) {
 	m := mock.New().
-		SetOutput(CmdInterfaces, ` 0 R name="ether1" type="ether" mtu=1500 running=yes disabled=no`).
+		SetOutput(CmdInterfacesPlain, ` 0 R name="ether1" type="ether" mtu=1500 running=yes disabled=no`).
+		SetError(CmdInterfaces, NewError(KindUnsupported, "exec", "no such command", nil)).
 		SetError(CmdEthernet, NewError(KindUnsupported, "exec", "no such command", nil))
 	c := NewClient(m)
 	list, err := c.Interfaces(context.Background())
@@ -330,6 +349,33 @@ func TestClientFileStat(t *testing.T) {
 	}
 }
 
+func TestParseHealthTable(t *testing.T) {
+	health := ParseHealth(mock.HealthTable)
+	cases := map[string]string{
+		"cpu-temperature": "67C",
+		"psu1-voltage":    "24.1V",
+		"fan1-speed":      "4800RPM",
+	}
+	for key, want := range cases {
+		if got := health[key]; got != want {
+			t.Fatalf("%s = %q, want %q (health: %+v)", key, got, want, health)
+		}
+	}
+	if _, ok := health["columns"]; ok {
+		t.Fatalf("header must not become a sensor: %+v", health)
+	}
+	if v := HealthNumber(health, "temperature", "cpu-temperature"); v == nil || *v != 67 {
+		t.Fatalf("temperature: %v", v)
+	}
+}
+
+func TestParseHealthKeyValue(t *testing.T) {
+	health := ParseHealth(mock.Health)
+	if health["temperature"] != "41C" || health["voltage"] != "24.0V" {
+		t.Fatalf("health: %+v", health)
+	}
+}
+
 func TestBackupCommandValidation(t *testing.T) {
 	c := NewClient(mock.New())
 	if err := c.BackupSave(context.Background(), "../evil", "aaaaaaaaaaaaaaaaaaaaaaaa"); err == nil {
@@ -340,6 +386,55 @@ func TestBackupCommandValidation(t *testing.T) {
 	}
 	if err := c.ExportSave(context.Background(), "a/b"); err == nil {
 		t.Fatal("slash must be rejected")
+	}
+}
+
+func TestWaitFileWaitsForSizeToSettle(t *testing.T) {
+	m := mock.New()
+	// The file appears before its last bytes are written: the first size is
+	// short, the next one is the finished file.
+	snapshots := []string{
+		"",
+		" 0   name=\"b.backup\" type=\"backup\" size=100\n",
+		" 0   name=\"b.backup\" type=\"backup\" size=130\n",
+	}
+	m.SetHandler(func(command string, call int) (string, error) {
+		if command != "/file print detail without-paging" {
+			return "", nil
+		}
+		if call <= len(snapshots) {
+			return snapshots[call-1], nil
+		}
+		return snapshots[len(snapshots)-1], nil
+	})
+	c := NewClient(m)
+	fs, err := c.WaitFile(context.Background(), "b.backup", 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs.Size != 130 {
+		t.Fatalf("size: %d", fs.Size)
+	}
+	if got := len(m.Executed()); got < 4 {
+		t.Fatalf("file accepted after %d reads, want at least 4", got)
+	}
+}
+
+func TestExportSaveReliesOnDefaultSensitiveHiding(t *testing.T) {
+	const command = "/export file=ash-20261127-132545-Ab3dEf"
+	m := mock.New().SetOutput(command, "")
+	c := NewClient(m)
+	if err := c.ExportSave(context.Background(), "ash-20261127-132545-Ab3dEf"); err != nil {
+		t.Fatal(err)
+	}
+	executed := m.Executed()
+	if len(executed) != 1 || executed[0] != command {
+		t.Fatalf("unexpected command: %q", executed)
+	}
+	// show-sensitive is a flag in RouterOS 7; giving it a value makes the router
+	// reject the command, and it reports that only in its own log.
+	if strings.Contains(executed[0], "show-sensitive") {
+		t.Fatalf("show-sensitive must not be given a value: %q", executed[0])
 	}
 }
 

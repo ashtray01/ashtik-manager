@@ -1237,6 +1237,12 @@ fieldset {
   gap: var(--sp-3);
 }
 
+/* Grid children default to min-width: auto, so a wide table pushes the track
+   wider and overlaps the next panel. Let the panels shrink and scroll. */
+.chart-grid > * {
+  min-width: 0;
+}
+
 .chart-card {
   min-width: 0;
 }

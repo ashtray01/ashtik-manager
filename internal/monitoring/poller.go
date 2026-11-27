@@ -456,6 +456,17 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 			p.deps.Logger.Debug("ping failed", "device", d.ID, "error", pingErr)
 		}
 	}
+	if pingRTT == nil {
+		// ICMP is unavailable in this environment or the router drops echo
+		// requests. The TCP handshake to the SSH port measures the same
+		// manager-to-device path without ICMP, so latency is still recorded.
+		addr := net.JoinHostPort(d.Host, strconv.Itoa(d.Port))
+		if rtt, loss := TCPPing(ctx, addr, 3); rtt != nil {
+			pingRTT = rtt
+			l := loss
+			pingLoss = &l
+		}
+	}
 
 	cpu := resource.CPULoad
 	var ramUsed, ramTotal, diskUsed, diskTotal *int64

@@ -252,6 +252,7 @@ export default {
     groups: 'Branches',
     groupName: 'Branch name',
     groupDescription: 'Description',
+    tagName: 'Tag name',
     addGroup: 'Add branch',
     addTag: 'Add tag',
     noGroups: 'No branches.',

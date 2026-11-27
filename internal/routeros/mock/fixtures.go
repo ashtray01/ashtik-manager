@@ -71,6 +71,14 @@ const (
     temperature: 41C
 `
 
+	// HealthTable is the /system health print form of RouterOS 7.16 and later.
+	HealthTable = `Columns: NAME, VALUE, TYPE
+#  NAME             VALUE  TYPE
+0  cpu-temperature     67  C
+1  psu1-voltage      24.1  V
+2  fan1-speed        4800  RPM
+`
+
 	HealthNoSensors = ``
 
 	Packages = `Flags: X - disabled
@@ -79,22 +87,33 @@ const (
  2 X name="container" version="7.16.2" build-time="2025-06-15 10:22:31" disabled=yes
 `
 
-	Interfaces = `Flags: X - disabled, R - running, D - dynamic, S - slave
+	// InterfacesMeta is the /interface print detail view: type, MTU, MAC and
+	// flags, but no counters (RouterOS 7.16 moved them to stats-detail).
+	InterfacesMeta = `Flags: X - disabled, R - running, D - dynamic, S - slave
  0  R name="ether1" default-name="ether1" type="ether" mtu=1500 actual-mtu=1500
       mac-address=48:A9:8A:00:11:01 last-link-up-time=2026-11-10 08:00:00 link-downs=0
-      rx-byte=84577213312 tx-byte=129384918272 rx-packet=98234112 tx-packet=81234112
-      rx-drop=0 tx-drop=0 rx-error=0 tx-error=0
  1  R name="ether2" default-name="ether2" type="ether" mtu=1500 actual-mtu=1500
       mac-address=48:A9:8A:00:11:02 last-link-up-time=2026-11-10 08:00:00 link-downs=1
-      rx-byte=18765432100 tx-byte=23765432100 rx-packet=23123456 tx-packet=21234567
-      rx-drop=2 tx-drop=0 rx-error=0 tx-error=0
  2  R name="bridge1" type="bridge" mtu=1500 actual-mtu=1500
       mac-address=48:A9:8A:00:11:00
-      rx-byte=84577213312 tx-byte=129384918272 rx-packet=98234112 tx-packet=81234112
-      rx-drop=0 tx-drop=0 rx-error=0 tx-error=0
  3 X  name="wg0" type="wireguard" mtu=1420 actual-mtu=1420
-      rx-byte=1234567 tx-byte=7654321 rx-packet=12345 tx-packet=7654
-      rx-drop=0 tx-drop=0 rx-error=0 tx-error=0
+`
+
+	// Interfaces is the /interface print stats-detail view: counters only, with
+	// RouterOS grouping every three digits with a space.
+	Interfaces = `Flags: D - DYNAMIC; X - DISABLED; R - RUNNING; S - SLAVE
+ 0    R  name="ether1" last-link-up-time=2026-11-10 08:00:00 link-downs=0
+         rx-byte=84 577 213 312 tx-byte=129 384 918 272 rx-packet=98 234 112
+         tx-packet=81 234 112 rx-drop=0 tx-drop=0 rx-error=0 tx-error=0
+ 1    R  name="ether2" last-link-up-time=2026-11-10 08:00:00 link-downs=1
+         rx-byte=18 765 432 100 tx-byte=23 765 432 100 rx-packet=23 123 456
+         tx-packet=21 234 567 rx-drop=2 tx-drop=0 rx-error=0 tx-error=0
+ 2    R  name="bridge1"
+         rx-byte=84 577 213 312 tx-byte=129 384 918 272 rx-packet=98 234 112
+         tx-packet=81 234 112 rx-drop=0 tx-drop=0 rx-error=0 tx-error=0
+ 3  X    name="wg0"
+         rx-byte=1 234 567 tx-byte=7 654 321 rx-packet=12 345 tx-packet=7 654
+         rx-drop=0 tx-drop=0 rx-error=0 tx-error=0
 `
 
 	Ethernet = `
@@ -187,6 +206,8 @@ func HealthyDeviceOut(command string) (string, error) {
 		return Health, nil
 	case routeros.CmdPackages:
 		return Packages, nil
+	case routeros.CmdInterfacesPlain:
+		return InterfacesMeta, nil
 	case routeros.CmdInterfaces:
 		return Interfaces, nil
 	case routeros.CmdEthernet:
@@ -225,6 +246,7 @@ func HealthyDevice() *Mock {
 	m.SetOutput(routeros.CmdRouterBoard, RouterBoard)
 	m.SetOutput(routeros.CmdHealth, Health)
 	m.SetOutput(routeros.CmdPackages, Packages)
+	m.SetOutput(routeros.CmdInterfacesPlain, InterfacesMeta)
 	m.SetOutput(routeros.CmdInterfaces, Interfaces)
 	m.SetOutput(routeros.CmdEthernet, Ethernet)
 	m.SetOutput(routeros.CmdIPv4Addresses, IPv4Addresses)

@@ -2,15 +2,10 @@ package monitoring
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"net"
 	"sync"
 	"time"
-
-	"golang.org/x/net/icmp"
-	"golang.org/x/net/ipv4"
-	"golang.org/x/net/ipv6"
 )
 
 // ErrICMPUnavailable means the environment does not allow ICMP sockets.
@@ -51,22 +46,13 @@ func (p *ICMPPinger) Available() bool {
 	}
 	p.mu.Unlock()
 
-	ok := canOpenICMP("udp4", "0.0.0.0") || canOpenICMP("udp6", "::")
+	ok := icmpAvailable()
 
 	p.mu.Lock()
 	p.probed = true
 	p.available = ok
 	p.mu.Unlock()
 	return ok
-}
-
-func canOpenICMP(network, addr string) bool {
-	conn, err := icmp.ListenPacket(network, addr)
-	if err != nil {
-		return false
-	}
-	_ = conn.Close()
-	return true
 }
 
 // Ping sends count echo requests and returns the average RTT and loss.
@@ -82,99 +68,38 @@ func (p *ICMPPinger) Ping(ctx context.Context, host string, count int) (*float64
 	if count <= 0 {
 		count = 3
 	}
-	addr, err := net.ResolveIPAddr("ip", host)
-	if err != nil {
-		return nil, 100, err
+	return pingHost(ctx, host, count)
+}
+
+// TCPPing measures the TCP handshake to addr (host:port). It is the latency
+// source when ICMP is unavailable or the device drops echo requests, and it
+// needs no privileges. The loss is the share of attempts that did not complete
+// the handshake.
+func TCPPing(ctx context.Context, addr string, attempts int) (*float64, float64) {
+	if attempts <= 0 {
+		attempts = 1
 	}
-
-	network := "udp4"
-	listenAddr := "0.0.0.0"
-	proto := 1
-	var echoType icmp.Type = ipv4.ICMPTypeEcho
-	var replyType icmp.Type = ipv4.ICMPTypeEchoReply
-	if addr.IP.To4() == nil {
-		network = "udp6"
-		listenAddr = "::"
-		proto = 58
-		echoType = ipv6.ICMPTypeEchoRequest
-		replyType = ipv6.ICMPTypeEchoReply
-	}
-
-	conn, err := icmp.ListenPacket(network, listenAddr)
-	if err != nil {
-		return nil, 100, ErrICMPUnavailable
-	}
-	defer func() { _ = conn.Close() }()
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stop()
-
-	// The payload is the only reliable identifier for unprivileged ("udp4")
-	// sockets: the kernel rewrites the ICMP ID, but never the data.
-	payload := make([]byte, 16)
-	_, _ = rand.Read(payload)
-
-	received := 0
-	var totalRTT time.Duration
-	buf := make([]byte, 1500)
-
-	for seq := 0; seq < count; seq++ {
-		msg := &icmp.Message{Type: echoType, Code: 0, Body: &icmp.Echo{
-			ID: 0, Seq: seq, Data: payload,
-		}}
-		b, err := msg.Marshal(nil)
-		if err != nil {
-			return nil, 100, err
+	dialer := net.Dialer{Timeout: time.Second}
+	var total time.Duration
+	ok := 0
+	for i := 0; i < attempts; i++ {
+		if ctx.Err() != nil {
+			break
 		}
 		start := time.Now()
-		if _, err := conn.WriteTo(b, addr); err != nil {
-			return nil, 100, ErrICMPUnavailable
-		}
-		deadline := start.Add(time.Second)
-		if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
-			deadline = d
-		}
-		_ = conn.SetReadDeadline(deadline)
-
-		answered := false
-		for !answered {
-			n, _, err := conn.ReadFrom(buf)
-			if err != nil {
-				if ctx.Err() != nil {
-					return nil, 100, ctx.Err()
-				}
-				break // per-packet timeout, count as loss
-			}
-			rm, err := icmp.ParseMessage(proto, buf[:n])
-			if err != nil || rm.Type != replyType {
-				continue
-			}
-			echo, ok := rm.Body.(*icmp.Echo)
-			if !ok || len(echo.Data) != len(payload) {
-				continue
-			}
-			if string(echo.Data) != string(payload) {
-				continue
-			}
-			totalRTT += time.Since(start)
-			received++
-			answered = true
-		}
-		if !answered {
+		conn, err := dialer.DialContext(ctx, "tcp", addr)
+		if err != nil {
 			continue
 		}
-		select {
-		case <-ctx.Done():
-			return nil, 100, ctx.Err()
-		case <-time.After(50 * time.Millisecond):
-		}
+		_ = conn.Close()
+		total += time.Since(start)
+		ok++
 	}
-
-	loss := float64(count-received) / float64(count) * 100
-	if received == 0 {
-		return nil, loss, nil
+	if ok == 0 {
+		return nil, 100
 	}
-	avg := float64(totalRTT) / float64(received) / float64(time.Millisecond)
-	return &avg, loss, nil
+	avg := float64(total) / float64(ok) / float64(time.Millisecond)
+	return &avg, float64(attempts-ok) / float64(attempts) * 100
 }
 
 // NopPinger reports ICMP as unavailable.

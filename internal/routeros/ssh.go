@@ -359,6 +359,14 @@ func (s *SSHTransport) Download(ctx context.Context, remoteName string, w io.Wri
 		}
 		return n, classifySFTPError("download", err)
 	}
+	// /file print shows sizes in rounded units (71.3KiB for a 73014-byte file),
+	// so the only exact size comes from the SFTP server. A transfer shorter than
+	// the file means the file was still being written or the download was cut
+	// off, and that copy must not be stored.
+	if st, statErr := src.Stat(); statErr == nil && n != st.Size() {
+		return n, &Error{Kind: KindCommand, Op: "download",
+			Message: fmt.Sprintf("downloaded %d bytes, device reports %d", n, st.Size()), Command: remoteName}
+	}
 	return n, nil
 }
 

@@ -312,7 +312,7 @@ const hostKeyBlocked = computed(
       @changed="load(true)"
     />
 
-    <DeviceForm v-model="editOpen" :device="device" :groups="groups" :tags="tags" @saved="onSaved" />
+    <DeviceForm v-model="editOpen" :device="device" :groups="groups" :tags="tags" @saved="onSaved" @meta-changed="loadMeta" />
 
     <BaseModal :model-value="actionsOpen" :title="device.name" width="narrow" @update:model-value="actionsOpen = false">
       <div class="stack">

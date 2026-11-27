@@ -11,6 +11,12 @@ hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Added
 
+- The device form can create a branch and tags without leaving it: a new
+  branch is selected immediately and a new tag is ticked, and both lists refresh
+  in the parent view.
+- [docs/snmp-interfaces.md](docs/snmp-interfaces.md) describes interface polling
+  over SNMP (MIB-II/IF-MIB, 64-bit counters) with SSH as the fallback, including
+  the schema, API, security rules and test plan.
 - **Deployment** — single container image with the SPA embedded in the Go binary,
   Docker Compose with three volumes, read-only root filesystem, non-root user, no
   capabilities, healthcheck and bounded logs; Makefile, `.env.example`.
@@ -78,8 +84,45 @@ hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
 
 ### Fixed
 
-Found by the tests written for the beta, before any release:
+Found in the lab fleet and by the tests written for the beta:
 
+- Interface counters were read as the first group of a space-separated number:
+  RouterOS prints `rx-byte=262 074 258 592`, and the parser kept `262`, so the
+  interface table showed a few bytes where WinBox shows gigabytes. Numbers with
+  thousands separators are now joined before parsing. The same page lost type,
+  MTU and MAC because RouterOS 7.16 prints them in `print detail` while
+  `stats-detail` carries only counters; the two views are now merged by name.
+- The IPv4 and IPv6 panels on the network tab overlapped: grid children could not
+  shrink below their table width and the address tables had no scroll container.
+  The panels now keep their track and scroll the table inside.
+- The chart tooltip fed ECharts' millisecond timestamps into the date helpers,
+  which expect Unix seconds, so a point taken today was shown as the year 58875.
+  The tooltip now converts once, and a unit test pins the conversion.
+- History charts redrew from scratch on every parent render (`notMerge` with a
+  replay of the entry animation) and never followed new samples until a manual
+  refresh. They now update in place and reload quietly every 30 s.
+- Health sensors were never read on RouterOS 7.16 and later: `/system health
+  print` returns a `NAME/VALUE/TYPE` table there, and the parser only understood
+  `key: value` lines, so the stored health was the header itself. Both forms are
+  parsed now, with the unit from the TYPE column (`cpu-temperature` = `67C`).
+- Latency was never recorded: the `x/net/icmp` helper created a socket but every
+  send inside the container failed with `EINVAL`, so `ping_rtt` stayed empty.
+  ICMP is now sent through a direct unprivileged datagram socket on Linux, and
+  when ICMP is unavailable or the router drops echo requests, the TCP handshake
+  to the SSH port measures the same manager-to-device path.
+- The text export ran `/export file=<name> show-sensitive=no`, but
+  `show-sensitive` is a flag in RouterOS 7 and takes no value, so the router
+  answered `expected end of command` and wrote `executing script from sshd
+  failed` to its log while still exiting 0. Every backup then failed 60 s later
+  with `text export file: routeros timeout (wait-file): file did not appear on
+  the device`. The export now runs `/export file=<name>`, which hides secrets by
+  default.
+- Every backup failed with `binary backup size mismatch: device 73011, downloaded
+  73014`: `/file print` prints sizes in rounded units (`71.3KiB`), and the byte
+  count parsed from that was compared with the exact download length. The
+  file-list size is now used only to see that the file exists and has stopped
+  growing; completeness is checked against the exact size the SFTP server
+  reports, so a finished transfer is accepted and a truncated one is refused.
 - A completed backup was stored with an empty `result`, so volume accounting,
   the retention policy and the dashboard did not see it.
 - Interfaces that report no counters (RouterOS omits `rx-byte` and friends for

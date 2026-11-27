@@ -100,19 +100,98 @@ func ParseRecords(out string) []Record {
 	return records
 }
 
-var kvRe = regexp.MustCompile(`([A-Za-z0-9_.-]+)=("(?:[^"\\]|\\.)*"|\S*)`)
+var kvKeyRe = regexp.MustCompile(`[A-Za-z0-9_.-]+=`)
 
 // parseKVLine extracts key=value pairs, decoding quoted values.
+//
+// RouterOS prints large integers with a space every three digits
+// ("rx-byte=262 074 258 592"), and long records are wrapped across lines that
+// ParseRecords joins with spaces. A value that starts with digits is therefore
+// extended while the next token is exactly three digits.
 func parseKVLine(s string) map[string]string {
 	out := map[string]string{}
-	for _, m := range kvRe.FindAllStringSubmatch(s, -1) {
-		val := m[2]
-		if strings.HasPrefix(val, `"`) && strings.HasSuffix(val, `"`) && len(val) >= 2 {
-			val = decodeQuoted(val[1 : len(val)-1])
+	for i := 0; i < len(s); {
+		loc := kvKeyRe.FindStringIndex(s[i:])
+		if loc == nil {
+			break
 		}
-		out[m[1]] = val
+		eq := i + loc[1] - 1
+		key := s[i+loc[0] : eq]
+		value, next := readKVValue(s, eq+1)
+		out[key] = value
+		i = next
 	}
 	return out
+}
+
+// readKVValue reads one field value starting at pos and returns the position
+// after it.
+func readKVValue(s string, pos int) (string, int) {
+	if pos >= len(s) {
+		return "", pos
+	}
+	if s[pos] == '"' {
+		var b strings.Builder
+		i := pos + 1
+		for i < len(s) {
+			switch s[i] {
+			case '\\':
+				if i+1 < len(s) {
+					b.WriteByte(s[i])
+					b.WriteByte(s[i+1])
+					i += 2
+					continue
+				}
+				i++
+			case '"':
+				return decodeQuoted(b.String()), i + 1
+			default:
+				b.WriteByte(s[i])
+				i++
+			}
+		}
+		return decodeQuoted(b.String()), i
+	}
+
+	end := pos
+	for end < len(s) && !isFieldSpace(s[end]) {
+		end++
+	}
+	value := s[pos:end]
+	if !allDigits(value) {
+		return value, end
+	}
+	for {
+		j := end
+		for j < len(s) && isFieldSpace(s[j]) {
+			j++
+		}
+		if j == end || j+3 > len(s) {
+			return value, end
+		}
+		group := s[j : j+3]
+		if !allDigits(group) || (j+3 < len(s) && !isFieldSpace(s[j+3])) {
+			return value, end
+		}
+		value += group
+		end = j + 3
+	}
+}
+
+func isFieldSpace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r'
+}
+
+func allDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func decodeQuoted(s string) string {
@@ -155,6 +234,58 @@ func isValidKey(k string) bool {
 		}
 	}
 	return true
+}
+
+// ParseHealth parses /system health print. RouterOS 7.16 and later print a table
+// (Columns: NAME, VALUE, TYPE) while older builds print "key: value" lines.
+// Both become a name -> value map with the unit appended, so the CPU sensor is
+// "cpu-temperature" -> "67C".
+func ParseHealth(out string) map[string]string {
+	health := map[string]string{}
+	for _, line := range strings.Split(Sanitize(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "Columns:") ||
+			strings.HasPrefix(line, "Flags:") || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if name, value, ok := healthRow(line); ok {
+			health[name] = value
+			continue
+		}
+		for k, v := range ParseKeyValue(line) {
+			health[k] = v
+		}
+	}
+	return health
+}
+
+// healthRow parses one "index name value [unit]" row of the health table.
+func healthRow(line string) (string, string, bool) {
+	fields := strings.Fields(line)
+	if len(fields) < 3 {
+		return "", "", false
+	}
+	if _, err := strconv.Atoi(fields[0]); err != nil {
+		return "", "", false
+	}
+	name := strings.ToLower(fields[1])
+	if name == "" || !isValidKey(name) {
+		return "", "", false
+	}
+	value := fields[2]
+	if len(fields) >= 4 && healthUnit(fields[3]) {
+		value += fields[3]
+	}
+	return name, value, true
+}
+
+// healthUnit reports whether the TYPE column token is a unit worth keeping.
+func healthUnit(s string) bool {
+	switch strings.ToUpper(s) {
+	case "C", "F", "V", "A", "W", "RPM", "%", "HZ", "DBM":
+		return true
+	}
+	return false
 }
 
 // ParseSize converts RouterOS sizes ("256.0MiB", "1024KiB", "12GB", bare bytes)

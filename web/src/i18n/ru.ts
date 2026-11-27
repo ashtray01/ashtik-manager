@@ -252,6 +252,7 @@ export default {
     groups: 'Филиалы',
     groupName: 'Название филиала',
     groupDescription: 'Описание',
+    tagName: 'Название тега',
     addGroup: 'Добавить филиал',
     addTag: 'Добавить тег',
     noGroups: 'Нет филиалов.',

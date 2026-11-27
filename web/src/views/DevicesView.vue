@@ -349,6 +349,7 @@ onBeforeUnmount(() => {
     :groups="groups"
     :tags="tags"
     @saved="onSaved"
+    @meta-changed="loadMeta"
   />
 
   <CSVImportModal v-model="csvOpen" @imported="onSaved" />

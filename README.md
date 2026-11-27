@@ -30,15 +30,17 @@ and what still needs confirmation on physical devices.
   rates, interface errors, ping latency. History is kept for 30 days with
   aggregation on read, gaps stay gaps.
 - Optional ICMP reachability next to SSH, so a router that blocks ping is still
-  reported online.
+  reported online. Latency is measured from the host that runs AshTik: with ICMP
+  echo, and when ICMP is unavailable in the container or echo requests are
+  dropped, with the TCP handshake to the SSH port.
 - Dashboard with a compact router table, sorting, filtering, search and
   per-column visibility, updated live over WebSocket.
 
 **Backups and configuration history**
 
-- Encrypted binary `.backup` plus a text `.rsc` export (`show-sensitive=no`) per
-  run, downloaded to the server over SSH, verified by size and SHA-256, and only
-  then removed from the router.
+- Encrypted binary `.backup` plus a text `.rsc` export (secrets hidden by
+  default in RouterOS 7) per run, downloaded to the server over SSH, verified by
+  size and SHA-256, and only then removed from the router.
 - Manual, scheduled and pre-update backups with a retention policy that always
   keeps the latest successful copy.
 - Configuration history with unified diff between any two snapshots.
@@ -262,6 +264,7 @@ Details: [docs/upgrade.md](docs/upgrade.md).
 - [docs/http-risks.md](docs/http-risks.md) — running without TLS
 - [docs/routeros-notes.md](docs/routeros-notes.md) — verified commands and their limits
 - [docs/testing.md](docs/testing.md) — what is covered and what needs hardware
+- [docs/snmp-interfaces.md](docs/snmp-interfaces.md) — design: interface polling over SNMP, SSH fallback
 - [SECURITY.md](SECURITY.md) — threat model and reporting
 - [CONTRIBUTING.md](CONTRIBUTING.md) — workflow and conventions
 - [CHANGELOG.md](CHANGELOG.md)

@@ -132,6 +132,7 @@ itself, and the notification channels the administrator configured.
 - A backup password is passed to `/system backup save` on the router command
   line; RouterOS may record it in its own logs. The password is generated per
   backup, encrypted at rest and never reused.
-- Text exports use `show-sensitive=no`, but RouterOS versions differ in what they
-  consider sensitive; treat a downloaded `.rsc` as confidential.
+- Text exports rely on RouterOS 7 hiding sensitive values by default (the
+  `show-sensitive` flag turns them back on), but RouterOS versions differ in what
+  they consider sensitive; treat a downloaded `.rsc` as confidential.
 - An unencrypted HTTP deployment is supported for trusted networks only.

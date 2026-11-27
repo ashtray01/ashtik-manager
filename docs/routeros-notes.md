@@ -94,20 +94,53 @@ Limits worth knowing:
 - RouterBOOT is absent on CHR and on boards without it; the action is hidden
   instead of being attempted.
 
+### Health
+
+| Command | Used for |
+|---|---|
+| `/system health print` | temperature, voltage, fan and other sensors |
+
+- RouterOS 7.16 and later print a `NAME VALUE TYPE` table
+  (`0 cpu-temperature 67 C`); older builds print `key: value` lines
+  (`temperature: 41C`). Both forms are parsed, and the TYPE column is appended
+  as the unit.
+- Sensor names differ per board (`cpu-temperature`, `board-temperature`,
+  `psu1-voltage`, `fan1-speed`, …), so readings are looked up by a list of
+  preferred names rather than by position.
+- A board without sensors returns an empty menu; that is not an error.
+
+### Latency
+
+- Latency is measured from the host that runs AshTik, not reported by the
+  router.
+- ICMP uses an unprivileged datagram socket and needs only
+  `net.ipv4.ping_group_range`, never `CAP_NET_RAW`.
+- When ICMP is unavailable or the router drops echo requests, the TCP handshake
+  to the SSH port measures the same manager-to-device path.
+
 ### Backups
 
 | Command | Used for |
 |---|---|
 | `/system backup save name=<name> dont-encrypt=no password=<generated>` | encrypted binary backup |
-| `/export file=<name> show-sensitive=no` | text export without secrets |
-| `/file print detail without-paging` | locate the produced file, its size |
+| `/export file=<name>` | text export, secrets hidden by default |
+| `/file print detail without-paging` | locate the produced file, its rounded size |
 | `/system backup load name=<name> password=<generated>` | restore |
 
 - The `.backup` password is generated per run, stored encrypted and used only for
   that file. It appears on the router command line and may land in the router's own
   logs — an accepted risk, documented in [../SECURITY.md](../SECURITY.md).
-- `show-sensitive=no` keeps secrets out of the text export, but what counts as
-  sensitive varies by RouterOS version. Treat a downloaded `.rsc` as confidential.
+- RouterOS 7 hides sensitive values in `export` by default. `show-sensitive` is a
+  flag that takes no value, so `show-sensitive=no` is a syntax error: the router
+  rejects the command, records `executing script from sshd failed` in its log and
+  still returns exit code 0, so the failure only shows up later as a wait-file
+  timeout. What counts as sensitive still varies by RouterOS version; treat a
+  downloaded `.rsc` as confidential.
+- `/file print detail` prints file sizes in rounded units (`71.3KiB` for a
+  73 014-byte file), so the byte count derived from it is approximate and must
+  not be compared with a download. AshTik uses it only to see that the file
+  exists and has stopped growing, and verifies the transfer against the exact
+  size the SFTP server reports; a short transfer is refused.
 - Files are fetched over SFTP, verified by size and SHA-256, and only then removed
   from the router. FTP is never used.
 - SFTP support is probed; if it is unavailable the operation fails with a clear

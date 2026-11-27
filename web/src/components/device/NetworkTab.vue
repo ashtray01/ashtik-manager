@@ -52,24 +52,26 @@ function addressTable<T>(items: T[], title: string, empty: string) {
     <div v-if="error" class="notice danger">{{ error }}</div>
 
     <div class="chart-grid">
-      <section v-for="table in [addressTable(ipv4, t('network.ipv4'), t('network.noAddresses')), addressTable(ipv6, t('network.ipv6'), t('network.noAddresses'))]" :key="table.title" class="panel">
+      <section v-for="table in [addressTable(ipv4, t('network.ipv4'), t('network.noAddresses')), addressTable(ipv6, t('network.ipv6'), t('network.noAddresses'))]" :key="table.title" class="panel" style="grid-column: 1 / -1">
         <div class="panel-head"><span class="panel-title">{{ table.title }}</span><span class="spacer" /><span class="badge">{{ table.items.length }}</span></div>
         <div v-if="!table.items.length" class="empty">{{ table.empty }}</div>
-        <table v-else class="table compact">
-          <thead><tr><th>{{ t('network.address') }}</th><th>{{ t('network.network') }}</th><th>{{ t('network.interface') }}</th><th>{{ t('common.status') }}</th><th>{{ t('interfaces.comment') }}</th></tr></thead>
-          <tbody>
-            <tr v-for="row in table.items" :key="row.address + row.interface">
-              <td class="mono">{{ row.address }}</td>
-              <td class="mono">{{ row.network }}</td>
-              <td>{{ row.interface }}</td>
-              <td>
-                <span v-if="row.disabled" class="badge">{{ t('network.disabled') }}</span>
-                <span v-if="row.dynamic" class="badge badge-info">{{ t('network.dynamic') }}</span>
-              </td>
-              <td class="truncate" style="max-width: 180px">{{ row.comment || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="table-wrap" style="max-height: 300px">
+          <table class="table compact">
+            <thead><tr><th>{{ t('network.address') }}</th><th>{{ t('network.network') }}</th><th>{{ t('network.interface') }}</th><th>{{ t('common.status') }}</th><th>{{ t('interfaces.comment') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="row in table.items" :key="row.address + row.interface">
+                <td class="mono">{{ row.address }}</td>
+                <td class="mono">{{ row.network }}</td>
+                <td>{{ row.interface }}</td>
+                <td>
+                  <span v-if="row.disabled" class="badge">{{ t('network.disabled') }}</span>
+                  <span v-if="row.dynamic" class="badge badge-info">{{ t('network.dynamic') }}</span>
+                </td>
+                <td class="truncate" style="max-width: 180px">{{ row.comment || '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section v-for="table in [addressTable(routes, t('network.routes'), t('network.noRoutes')), addressTable(routes6, t('network.routes6'), t('network.noRoutes'))]" :key="table.title" class="panel" style="grid-column: 1 / -1">

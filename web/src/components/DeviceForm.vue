@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Fingerprint, PlugZap, ShieldCheck, Save } from '@lucide/vue'
+import { Fingerprint, PlugZap, Plus, ShieldCheck, Save } from '@lucide/vue'
 import BaseModal from './BaseModal.vue'
 import { api } from '@/lib/api'
-import { errorMessage } from '@/stores/toasts'
+import { errorMessage, useToasts } from '@/stores/toasts'
 import type { Device, Group, Preview, Tag } from '@/lib/types'
 
 const props = defineProps<{
@@ -16,9 +16,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   saved: [device: Device]
+  'meta-changed': []
 }>()
 
 const { t } = useI18n()
+const toasts = useToasts()
 
 const channels = ['long-term', 'stable', 'testing', 'development']
 const weekdays = [
@@ -156,6 +158,76 @@ const showErrors = ref(false)
 // saveUnverified lets a router that cannot be reached right now be recorded.
 // Such a device is saved with monitoring off and no approved host key.
 const saveUnverified = ref(false)
+
+// A branch or tag that does not exist yet can be created from here, so adding a
+// device does not have to be interrupted to open the branch manager. The new
+// entries are kept locally until the parent reloads the lists.
+const extraGroups = ref<Group[]>([])
+const extraTags = ref<Tag[]>([])
+const newGroupName = ref('')
+const newTagName = ref('')
+const groupCreateOpen = ref(false)
+const creatingGroup = ref(false)
+const creatingTag = ref(false)
+
+function mergeMeta<T extends { id: number }>(base: T[], extra: T[]): T[] {
+  const known = new Set(base.map((item) => item.id))
+  return [...base, ...extra.filter((item) => !known.has(item.id))]
+}
+const allGroups = computed(() => mergeMeta(props.groups, extraGroups.value))
+const allTags = computed(() => mergeMeta(props.tags, extraTags.value))
+
+watch(
+  () => props.groups,
+  () => {
+    const known = new Set(props.groups.map((group) => group.id))
+    extraGroups.value = extraGroups.value.filter((group) => !known.has(group.id))
+  },
+)
+watch(
+  () => props.tags,
+  () => {
+    const known = new Set(props.tags.map((tag) => tag.id))
+    extraTags.value = extraTags.value.filter((tag) => !known.has(tag.id))
+  },
+)
+
+async function createGroupInline() {
+  const name = newGroupName.value.trim()
+  if (!name || creatingGroup.value) return
+  creatingGroup.value = true
+  try {
+    const group = await api<Group>('/groups', { method: 'POST', body: { name } })
+    extraGroups.value.push(group)
+    form.group_id = group.id
+    newGroupName.value = ''
+    groupCreateOpen.value = false
+    toasts.success(t('devices.groupSaved'))
+    emit('meta-changed')
+  } catch (err) {
+    toasts.push('error', errorMessage(err))
+  } finally {
+    creatingGroup.value = false
+  }
+}
+
+async function createTagInline() {
+  const name = newTagName.value.trim()
+  if (!name || creatingTag.value) return
+  creatingTag.value = true
+  try {
+    const tag = await api<Tag>('/tags', { method: 'POST', body: { name } })
+    extraTags.value.push(tag)
+    if (!form.tag_ids.includes(tag.id)) form.tag_ids = [...form.tag_ids, tag.id]
+    newTagName.value = ''
+    toasts.success(t('devices.tagSaved'))
+    emit('meta-changed')
+  } catch (err) {
+    toasts.push('error', errorMessage(err))
+  } finally {
+    creatingTag.value = false
+  }
+}
 
 const editing = computed(() => Boolean(props.device))
 const title = computed(() => (editing.value ? t('devices.edit') : t('devices.add')))
@@ -427,10 +499,38 @@ async function save() {
           </div>
           <div class="field">
             <label class="label" for="df-group">{{ t('devices.fields.group') }}</label>
-            <select id="df-group" v-model="form.group_id" class="select">
-              <option :value="null">{{ t('devices.noGroup') }}</option>
-              <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
-            </select>
+            <div class="row" style="gap: 6px">
+              <select id="df-group" v-model="form.group_id" class="select" style="flex: 1">
+                <option :value="null">{{ t('devices.noGroup') }}</option>
+                <option v-for="group in allGroups" :key="group.id" :value="group.id">{{ group.name }}</option>
+              </select>
+              <button
+                class="btn"
+                type="button"
+                :title="t('devices.addGroup')"
+                :aria-label="t('devices.addGroup')"
+                @click="groupCreateOpen = !groupCreateOpen"
+              >
+                <Plus :size="15" />
+              </button>
+            </div>
+            <div v-if="groupCreateOpen" class="row" style="gap: 6px; margin-top: 6px">
+              <input
+                v-model="newGroupName"
+                class="input"
+                :placeholder="t('devices.groupName')"
+                maxlength="100"
+                @keydown.enter.prevent="createGroupInline"
+              />
+              <button
+                class="btn btn-primary"
+                type="button"
+                :disabled="creatingGroup || !newGroupName.trim()"
+                @click="createGroupInline"
+              >
+                {{ t('common.create') }}
+              </button>
+            </div>
           </div>
           <div class="field" style="grid-column: 1 / -1">
             <span class="label">{{ t('devices.fields.description') }}</span>
@@ -439,11 +539,29 @@ async function save() {
           <div class="field" style="grid-column: 1 / -1">
             <span class="label">{{ t('devices.fields.tags') }}</span>
             <div class="checks-grid">
-              <label v-for="tag in tags" :key="tag.id" class="check">
+              <label v-for="tag in allTags" :key="tag.id" class="check">
                 <input v-model="form.tag_ids" type="checkbox" :value="tag.id" />
                 <span>{{ tag.name }}</span>
               </label>
-              <span v-if="!tags.length" class="hint">{{ t('common.none') }}</span>
+              <span v-if="!allTags.length" class="hint">{{ t('common.none') }}</span>
+            </div>
+            <div class="row" style="gap: 6px; margin-top: 6px">
+              <input
+                v-model="newTagName"
+                class="input"
+                style="max-width: 240px"
+                :placeholder="t('devices.tagName')"
+                maxlength="64"
+                @keydown.enter.prevent="createTagInline"
+              />
+              <button
+                class="btn"
+                type="button"
+                :disabled="creatingTag || !newTagName.trim()"
+                @click="createTagInline"
+              >
+                <Plus :size="14" /> {{ t('devices.addTag') }}
+              </button>
             </div>
           </div>
         </div>

@@ -100,6 +100,48 @@ func lastSaveName(m *mock.Mock) string {
 	return ""
 }
 
+// roundedBinaryContent is large enough that RouterOS prints it as "0.2KiB",
+// which ParseSize turns back into 204 bytes - four more than the real file.
+var roundedBinaryContent = []byte(strings.Repeat("B", 200))
+
+// roundedFileTransport models RouterOS printing file sizes in rounded units: the
+// byte count derived from the file list never equals the download length, and
+// that difference must not fail the backup.
+func roundedFileTransport(t *testing.T) *mock.Mock {
+	t.Helper()
+	base := mock.HealthyDevice()
+	m := mock.HealthyDevice()
+	var binaryName, exportName string
+	displaySize := func(n int) string {
+		return strconv.FormatFloat(float64(n)/1024, 'f', 1, 64) + "KiB"
+	}
+	m.SetHandler(func(command string, call int) (string, error) {
+		switch {
+		case strings.HasPrefix(command, "/system backup save"):
+			binaryName = fieldValue(command, "name=") + ".backup"
+			m.AddFile(binaryName, roundedBinaryContent)
+			return "", nil
+		case strings.HasPrefix(command, "/export"):
+			exportName = fieldValue(command, "file=") + ".rsc"
+			m.AddFile(exportName, []byte(exportContent))
+			return "", nil
+		case strings.HasPrefix(command, "/file print"):
+			var b strings.Builder
+			if binaryName != "" {
+				b.WriteString(` 0   name="` + binaryName +
+					`" type="backup" size=` + displaySize(len(roundedBinaryContent)) + "\n")
+			}
+			if exportName != "" {
+				b.WriteString(` 1   name="` + exportName +
+					`" type="script" size=` + displaySize(len(exportContent)) + "\n")
+			}
+			return b.String(), nil
+		}
+		return base.Exec(context.Background(), command)
+	})
+	return m
+}
+
 func TestCreateDownloadsBothFilesAndRecordsMetadata(t *testing.T) {
 	ctx := testingContext(t)
 	dir := t.TempDir()
@@ -237,6 +279,71 @@ func TestCreateDownloadsBothFilesAndRecordsMetadata(t *testing.T) {
 	}
 	if count != 1 || total != b.Size {
 		t.Fatalf("usage = %d bytes/%d backups, want %d/1", total, count, b.Size)
+	}
+}
+
+func TestCreateAcceptsRoundedFileListSize(t *testing.T) {
+	ctx := testingContext(t)
+	dir := t.TempDir()
+	backupDir := filepath.Join(dir, "backups")
+	if err := os.MkdirAll(backupDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := database.Open(ctx, filepath.Join(dir, "rounded.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	keyring, err := crypto.LoadOrCreate(filepath.Join(dir, "master.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := settings.New(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	transport := roundedFileTransport(t)
+
+	devSvc := devices.New(devices.Deps{
+		DB: db, Keyring: keyring, Settings: st, Audit: audit.New(db, logger),
+		Events: events.PublisherNop, Dialer: dialer{transport: transport},
+		MaxSSHConcurrency: 2,
+	})
+	password := "device-password"
+	d, err := devSvc.Create(ctx, devices.Input{
+		Name: "gw-test", Host: "192.0.2.10", Port: 22, Username: "admin",
+		Password: &password, HostKey: mock.MockHostKey,
+		HostKeyFingerprint: mock.MockFingerprint,
+	}, audit.Meta{Actor: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := backups.New(backups.Deps{
+		DB: db, Keyring: keyring, Devices: devSvc, Settings: st,
+		Audit: audit.New(db, logger), Events: events.PublisherNop,
+		Dir: backupDir, Logger: logger,
+	})
+
+	b, err := svc.CreateNow(ctx, d.ID, backups.ReasonManual, "", nil)
+	if err != nil {
+		t.Fatalf("create backup: %v", err)
+	}
+	if b.Result != "success" {
+		t.Fatalf("backup result = %q (error %q)", b.Result, b.Error)
+	}
+
+	// The stored file must be the exact download, even though the file list
+	// printed a rounded size for it.
+	got, err := os.ReadFile(filepath.Join(backupDir, b.Path, "config.backup"))
+	if err != nil {
+		t.Fatalf("read binary backup: %v", err)
+	}
+	if string(got) != string(roundedBinaryContent) {
+		t.Fatalf("binary backup content = %q", string(got))
 	}
 }
 

@@ -97,6 +97,15 @@ export function formatTime(unix?: number | null): string {
   }).format(new Date(unix * 1000))
 }
 
+// formatChartTimestamp takes the value of an ECharts time axis, which is in
+// milliseconds since the epoch, while formatDate/formatTime and the API work in
+// Unix seconds. Passing milliseconds straight through showed years like 58875.
+export function formatChartTimestamp(ms?: number | null): string {
+  if (!ms) return NA
+  const seconds = ms / 1000
+  return `${formatDate(seconds)} ${formatTime(seconds)}`
+}
+
 export function formatRelative(unix?: number | null): string {
   if (!unix) return NA
   const delta = Math.round((unix * 1000 - Date.now()) / 1000)

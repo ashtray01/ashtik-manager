@@ -4,7 +4,7 @@ import { init, use, type EChartsCoreOption } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { formatBitrate, formatBytes, formatDate, formatNumber, formatPercent, formatTime } from '@/lib/format'
+import { formatBitrate, formatBytes, formatChartTimestamp, formatNumber, formatPercent, formatTime } from '@/lib/format'
 
 use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
@@ -116,8 +116,8 @@ function buildOption(): EChartsCoreOption {
       formatter: (raw: unknown) => {
         const params = raw as TooltipParam[]
         if (!params || params.length === 0) return ''
-        const ts = params[0].value?.[0]
-        const head = ts ? `${formatDate(ts)} ${formatTime(ts)}` : ''
+        const x = params[0].value?.[0]
+        const head = typeof x === 'number' ? formatChartTimestamp(x) : ''
         const rows = params
           .map((p) => {
             const val = p.value?.[1]
@@ -163,9 +163,15 @@ function buildOption(): EChartsCoreOption {
   }
 }
 
+let seriesCount = -1
+
 function render() {
   if (!chart) return
-  chart.setOption(buildOption(), { notMerge: true })
+  // Merge updates: a periodic reload must extend the line, not rebuild the
+  // chart from scratch and replay the whole animation, which looked like the
+  // line was drawn in jerks. A different series count still replaces.
+  chart.setOption(buildOption(), { notMerge: props.series.length !== seriesCount, lazyUpdate: true })
+  seriesCount = props.series.length
 }
 
 onMounted(() => {

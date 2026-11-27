@@ -3,6 +3,7 @@ import {
   bandLabel,
   formatBitrate,
   formatBytes,
+  formatChartTimestamp,
   formatDuration,
   formatMs,
   formatNumber,
@@ -21,6 +22,13 @@ describe('format helpers', () => {
     expect(formatPercent(null)).toBe(NA)
     expect(formatUptime(null)).toBe(NA)
     expect(formatMs(null)).toBe(NA)
+  })
+
+  it('formats chart timestamps given in milliseconds', () => {
+    const ms = Date.UTC(2026, 10, 27, 9, 30)
+    const out = formatChartTimestamp(ms)
+    expect(out).toContain('2026')
+    expect(out).not.toContain('58875')
   })
 
   it('formats byte sizes with binary units', () => {

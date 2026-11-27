@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw, Wifi } from '@lucide/vue'
 import MetricChart from '@/components/MetricChart.vue'
@@ -25,13 +25,20 @@ function mapPoints(points: MetricPoint[], key: NumericKey): Point[] {
   return points.map((p) => [Number(p.ts) * 1000, p[key] === null || p[key] === undefined ? null : Number(p[key])])
 }
 
-function ramPoints(): Point[] {
-  if (!series.value) return []
-  return (series.value.points ?? []).map((p) => {
+const cpuPoints = computed(() => mapPoints(series.value?.points ?? [], 'cpu_load'))
+const pingPoints = computed(() => mapPoints(series.value?.points ?? [], 'ping_rtt'))
+const lossPoints = computed(() => mapPoints(series.value?.points ?? [], 'ping_loss'))
+const ramPoints = computed<Point[]>(() =>
+  (series.value?.points ?? []).map((p) => {
     const r = ratio(p.ram_used, p.ram_total)
     return [p.ts * 1000, r === null ? null : r]
-  })
-}
+  }),
+)
+
+const cpuSeries = computed(() => [{ name: t('device.cpuLoad'), data: cpuPoints.value, area: true }])
+const ramSeries = computed(() => [{ name: t('device.ramUsage'), data: ramPoints.value, area: true }])
+const pingSeries = computed(() => [{ name: t('device.ping'), data: pingPoints.value, area: true }])
+const lossSeries = computed(() => [{ name: t('device.loss'), data: lossPoints.value, area: true }])
 
 const traffic = computed(() => {
   const entries = Object.values(series.value?.interfaces ?? {})
@@ -52,11 +59,17 @@ const traffic = computed(() => {
   }
 })
 
+const trafficSeries = computed(() => [
+  { name: t('device.rx'), data: traffic.value.rx, area: true },
+  { name: t('device.tx'), data: traffic.value.tx },
+])
+
 const ramLive = computed(() => ratio(props.metrics?.ram_used, props.metrics?.ram_total))
 const diskLive = computed(() => ratio(props.metrics?.disk_used, props.metrics?.disk_total))
 
-async function load() {
-  loading.value = true
+async function load(silent = false) {
+  if (silent && loading.value) return
+  if (!silent) loading.value = true
   try {
     // The endpoint returns the series together with the interfaces that have
     // history, so the whole envelope has to be unpacked.
@@ -66,14 +79,23 @@ async function load() {
     series.value = data.series ?? null
     error.value = ''
   } catch (err) {
-    error.value = errorMessage(err)
+    if (!silent) error.value = errorMessage(err)
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
-onMounted(load)
-watch(range, load)
+let liveTimer: number | undefined
+onMounted(() => {
+  void load()
+  // A quiet reload keeps the charts moving between manual refreshes. The
+  // poller writes a sample every poll interval, so 30 s is the default cadence.
+  liveTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') void load(true)
+  }, 30_000)
+})
+onBeforeUnmount(() => window.clearInterval(liveTimer))
+watch(range, () => void load())
 watch(
   () => props.deviceID,
   () => void load(),
@@ -143,7 +165,7 @@ function meterClass(value: number | null): string {
         </button>
       </div>
       <span class="spacer" />
-      <button class="btn btn-sm" type="button" :disabled="loading" @click="load">
+      <button class="btn btn-sm" type="button" :disabled="loading" @click="load()">
         <RefreshCw :size="14" :class="{ spin: loading }" /> {{ t('common.refresh') }}
       </button>
     </div>
@@ -155,35 +177,32 @@ function meterClass(value: number | null): string {
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.cpuLoad') }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="[{ name: t('device.cpuLoad'), data: mapPoints(series?.points ?? [], 'cpu_load'), area: true }]" unit="percent" :y-max="100" :show-legend="false" />
+          <MetricChart :series="cpuSeries" unit="percent" :y-max="100" :show-legend="false" />
         </div>
       </section>
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.ramUsage') }}</span><span class="spacer" /><span class="dim xs">{{ formatBytes(series?.points?.[(series?.points?.length ?? 0) - 1]?.ram_total) }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="[{ name: t('device.ramUsage'), data: ramPoints(), area: true }]" unit="percent" :y-max="100" :show-legend="false" />
+          <MetricChart :series="ramSeries" unit="percent" :y-max="100" :show-legend="false" />
         </div>
       </section>
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.ping') }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="[{ name: t('device.ping'), data: mapPoints(series?.points ?? [], 'ping_rtt'), area: true }]" unit="ms" :show-legend="false" />
+          <MetricChart :series="pingSeries" unit="ms" :show-legend="false" />
         </div>
       </section>
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.loss') }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="[{ name: t('device.loss'), data: mapPoints(series?.points ?? [], 'ping_loss'), area: true }]" unit="percent" :y-max="100" :show-legend="false" />
+          <MetricChart :series="lossSeries" unit="percent" :y-max="100" :show-legend="false" />
         </div>
       </section>
       <section v-if="traffic.rx.length" class="panel chart-card" style="grid-column: 1 / -1">
         <div class="panel-head"><Wifi :size="15" class="dim" /><span class="panel-title">{{ t('interfaces.traffic') }}</span></div>
         <div class="panel-body">
           <MetricChart
-            :series="[
-              { name: t('device.rx'), data: traffic.rx, area: true },
-              { name: t('device.tx'), data: traffic.tx },
-            ]"
+            :series="trafficSeries"
             unit="bitrate"
           />
         </div>

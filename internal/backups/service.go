@@ -232,8 +232,7 @@ func (s *Service) createWithProgress(ctx context.Context, deviceID, reason, jobI
 		return fail(fmt.Errorf("create binary backup: %w", err))
 	}
 	binaryName := base + ".backup"
-	bStat, err := client.WaitFile(ctx, binaryName, 60*time.Second)
-	if err != nil {
+	if _, err := client.WaitFile(ctx, binaryName, 60*time.Second); err != nil {
 		return fail(fmt.Errorf("binary backup file: %w", err))
 	}
 	stage("backup_export", "creating text export")
@@ -241,8 +240,7 @@ func (s *Service) createWithProgress(ctx context.Context, deviceID, reason, jobI
 		return fail(fmt.Errorf("create text export: %w", err))
 	}
 	exportName := base + ".rsc"
-	eStat, err := client.WaitFile(ctx, exportName, 60*time.Second)
-	if err != nil {
+	if _, err := client.WaitFile(ctx, exportName, 60*time.Second); err != nil {
 		return fail(fmt.Errorf("text export file: %w", err))
 	}
 
@@ -252,16 +250,10 @@ func (s *Service) createWithProgress(ctx context.Context, deviceID, reason, jobI
 	if err != nil {
 		return fail(fmt.Errorf("download binary backup: %w", err))
 	}
-	if bStat.Size > 0 && bSize != bStat.Size {
-		return fail(fmt.Errorf("binary backup size mismatch: device %d, downloaded %d", bStat.Size, bSize))
-	}
 	exportPath := filepath.Join(absDir, "config.rsc")
 	eSize, eSHA, err := s.downloadToFile(ctx, client, exportName, exportPath)
 	if err != nil {
 		return fail(fmt.Errorf("download text export: %w", err))
-	}
-	if eStat.Size > 0 && eSize != eStat.Size {
-		return fail(fmt.Errorf("text export size mismatch"))
 	}
 
 	stage("snapshot", "storing configuration snapshot")
