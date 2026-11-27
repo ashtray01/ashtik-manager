@@ -161,7 +161,7 @@ func (s *SSHTransport) connectLocked(ctx context.Context) error {
 }
 
 func (s *SSHTransport) verifyRouterOS(ctx context.Context) error {
-	out, err := s.execLocked(ctx, cmdIdentity)
+	out, err := s.execLocked(ctx, cmdIdentity, 0)
 	if err != nil {
 		return NewError(KindCommand, "verify-routeros", "unexpected SSH server: RouterOS command failed", err)
 	}
@@ -178,7 +178,22 @@ func (s *SSHTransport) Exec(ctx context.Context, command string) (string, error)
 	if err := s.connectLocked(ctx); err != nil {
 		return "", err
 	}
-	return s.execLocked(ctx, command)
+	return s.execLocked(ctx, command, 0)
+}
+
+// ExecWithTimeout runs one command with an explicit timeout. Backup and export
+// use it because on low-end hardware they take longer than the command timeout
+// that polling relies on: an /export on a hAP ac lite took 18 s.
+func (s *SSHTransport) ExecWithTimeout(ctx context.Context, command string, timeout time.Duration) (string, error) {
+	if timeout <= 0 {
+		return s.Exec(ctx, command)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.connectLocked(ctx); err != nil {
+		return "", err
+	}
+	return s.execLocked(ctx, command, timeout)
 }
 
 type syncBuffer struct {
@@ -210,9 +225,12 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-func (s *SSHTransport) execLocked(ctx context.Context, command string) (string, error) {
+func (s *SSHTransport) execLocked(ctx context.Context, command string, timeout time.Duration) (string, error) {
 	if s.client == nil {
 		return "", NewError(KindNetwork, "exec", "not connected", nil)
+	}
+	if timeout <= 0 {
+		timeout = time.Duration(s.cfg.CommandTimeout) * time.Second
 	}
 	session, err := s.client.NewSession()
 	if err != nil {
@@ -224,7 +242,7 @@ func (s *SSHTransport) execLocked(ctx context.Context, command string) (string, 
 	session.Stdout = buf
 	session.Stderr = buf
 
-	cmdCtx, cancel := context.WithTimeout(ctx, time.Duration(s.cfg.CommandTimeout)*time.Second)
+	cmdCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	done := make(chan error, 1)

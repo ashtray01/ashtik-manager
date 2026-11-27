@@ -86,6 +86,10 @@ hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
 
 Found in the lab fleet and by the tests written for the beta:
 
+- Backups on slow hardware failed with `create text export: command timed out`:
+  an `/export` on a hAP ac lite (mipsbe) takes about 18 s, past the 15 s command
+  timeout used for polling. Backup and export now run with a three-minute
+  timeout of their own.
 - Backups on RouterOS 7.24 failed with `text export file: wait-file: file did
   not appear`, although both files were on the router. `/file print detail` now
   returns a `contents=` block with the whole text of a `.rsc`, and the parser

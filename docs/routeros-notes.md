@@ -141,6 +141,9 @@ Limits worth knowing:
   not be compared with a download. AshTik uses it only to see that the file
   exists and has stopped growing, and verifies the transfer against the exact
   size the SFTP server reports; a short transfer is refused.
+- `/system backup save` and `/export` run with a three-minute timeout of their
+  own: on low-end hardware (hAP ac lite, mipsbe) an export measured 18 s, beyond
+  the 15 s command timeout that polling relies on.
 - Files are fetched over SFTP, verified by size and SHA-256, and only then removed
   from the router. FTP is never used.
 - SFTP support is probed; if it is unavailable the operation fails with a clear

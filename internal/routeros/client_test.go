@@ -444,6 +444,41 @@ func TestWaitFileWaitsForSizeToSettle(t *testing.T) {
 	}
 }
 
+type timeoutRecordingTransport struct {
+	*mock.Mock
+	calls   int
+	timeout time.Duration
+}
+
+func (t *timeoutRecordingTransport) ExecWithTimeout(ctx context.Context, command string, timeout time.Duration) (string, error) {
+	t.calls++
+	t.timeout = timeout
+	return t.Mock.Exec(ctx, command)
+}
+
+func TestBackupCommandsUseLongTimeout(t *testing.T) {
+	const password = "aaaaaaaaaaaaaaaaaaaaaaaa"
+	m := mock.New().
+		SetOutput("/export file=ash-1", "").
+		SetOutput("/system backup save name=ash-1 dont-encrypt=no password="+password, "")
+	tt := &timeoutRecordingTransport{Mock: m}
+	c := NewClient(tt)
+
+	if err := c.ExportSave(context.Background(), "ash-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.BackupSave(context.Background(), "ash-1", password); err != nil {
+		t.Fatal(err)
+	}
+	if tt.calls != 2 {
+		t.Fatalf("timeout overrides: %d, want 2", tt.calls)
+	}
+	// The default command timeout is 15 s; a slow router needs more.
+	if tt.timeout < time.Minute {
+		t.Fatalf("backup timeout = %v, want at least a minute", tt.timeout)
+	}
+}
+
 func TestExportSaveReliesOnDefaultSensitiveHiding(t *testing.T) {
 	const command = "/export file=ash-20261127-132545-Ab3dEf"
 	m := mock.New().SetOutput(command, "")

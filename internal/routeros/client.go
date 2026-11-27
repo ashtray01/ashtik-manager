@@ -707,6 +707,24 @@ func (c *Client) probe(ctx context.Context, command string, target *bool) {
 	}
 }
 
+// backupCommandTimeout bounds /export and /system backup save. On low-end
+// hardware these operations exceed the command timeout used for polling: an
+// /export on a hAP ac lite (mipsbe) measured 18 s against the default 15 s.
+const backupCommandTimeout = 3 * time.Minute
+
+// timeoutExecutor is implemented by transports that can run a single command
+// with its own timeout. Other transports fall back to Exec.
+type timeoutExecutor interface {
+	ExecWithTimeout(ctx context.Context, command string, timeout time.Duration) (string, error)
+}
+
+func (c *Client) execWithTimeout(ctx context.Context, command string, timeout time.Duration) (string, error) {
+	if t, ok := c.t.(timeoutExecutor); ok {
+		return t.ExecWithTimeout(ctx, command, timeout)
+	}
+	return c.t.Exec(ctx, command)
+}
+
 // BackupSave creates an encrypted binary backup and returns the remote file
 // name (RouterOS appends .backup).
 func (c *Client) BackupSave(ctx context.Context, baseName, password string) error {
@@ -717,7 +735,7 @@ func (c *Client) BackupSave(ctx context.Context, baseName, password string) erro
 		return err
 	}
 	cmd := fmt.Sprintf("/system backup save name=%s dont-encrypt=no password=%s", baseName, password)
-	_, err := c.t.Exec(ctx, cmd)
+	_, err := c.execWithTimeout(ctx, cmd, backupCommandTimeout)
 	return err
 }
 
@@ -733,7 +751,7 @@ func (c *Client) ExportSave(ctx context.Context, baseName string) error {
 	if err := SafeFileName(baseName); err != nil {
 		return err
 	}
-	_, err := c.t.Exec(ctx, fmt.Sprintf("/export file=%s", baseName))
+	_, err := c.execWithTimeout(ctx, fmt.Sprintf("/export file=%s", baseName), backupCommandTimeout)
 	return err
 }
 

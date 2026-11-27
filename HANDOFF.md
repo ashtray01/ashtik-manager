@@ -87,6 +87,7 @@ WS без cookie → 401, SPA и deep-link отдаются, `/etc/passwd` че�
 
 | Симптом | Причина | Исправление |
 |---|---|---|
+| `create text export: command timed out` на area17 (hAP ac lite, mipsbe) | `/export` занимает ~18 с, а общий таймаут команд — 15 с | бэкап и экспорт идут с отдельным таймаутом 3 минуты (`ExecWithTimeout`) |
 | `text export file: wait-file: file did not appear` на wap (ROS 7.24), хотя файлы есть | `/file print detail` в 7.24 отдаёт `contents=` с полным текстом `.rsc`; строка `set name=<identity>` из него перезаписывала имя файла, и `FileStat` его не находил | блок `contents=` не парсится, повторяющиеся ключи сохраняют первое значение |
 | `binary backup size mismatch: device 73011, downloaded 73014` | `/file print` печатает размер в округлённых единицах (`71.3KiB`), а сравнивался точный размер загрузки | размер из списка используется только для «файл появился и перестал расти»; точная проверка — `Stat()` SFTP после передачи |
 | `text export file: wait-file: file did not appear` | `/export file=… show-sensitive=no`; в ROS 7 `show-sensitive` — флаг без значения, команда отклоняется, но роутер пишет ошибку только в свой лог и возвращает 0 | `/export file=<name>` (секреты скрыты по умолчанию) |
