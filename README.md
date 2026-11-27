@@ -109,7 +109,7 @@ Proxmox unprivileged LXC were used for development), and reachability from the
 container to the routers on port 22.
 
 ```bash
-git clone https://github.com/ashtik/ashtik-manager.git
+git clone https://github.com/ashtray01/ashtik-manager.git
 cd ashtik-manager
 
 cp .env.example .env

@@ -56,7 +56,7 @@ FROM ${RUNTIME_IMAGE} AS runtime
 LABEL org.opencontainers.image.title="AshTik Manager" \
       org.opencontainers.image.description="Self-hosted management for MikroTik RouterOS 7" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.source="https://github.com/ashtik/ashtik-manager"
+      org.opencontainers.image.source="https://github.com/ashtray01/ashtik-manager"
 
 RUN apk add --no-cache net-snmp-tools ca-certificates \
  && addgroup -g 10001 -S ashtik \
