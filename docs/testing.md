@@ -20,16 +20,17 @@ make check       # vet + both test suites + lint + typecheck + build
 | `internal/crypto` | 6 | encrypt/decrypt roundtrip, unique nonce per value, wrong key rejected, tampered ciphertext detected, key file stable across loads, accepted key formats |
 | `internal/database` | 3 | migrations idempotent on a live database, foreign keys enforced, consistent backup of a WAL database |
 | `internal/auth` | 9 | Argon2id roundtrip, per-password salt, short password rejected, malformed hash, single-admin rule, session lifecycle, expiry, password change revoking sessions, login limiter |
-| `internal/routeros` | 24 | record sanitising (CRLF, ANSI), key/value parsing, size and duration parsing, system/interfaces/logs/file-stat clients, counters absent on some models, update available/absent, `check-for-updates` waiting for completion, timeout, device-side error, VPN output redaction, backup command validation, log table fallback, error detection |
+| `internal/routeros` | 29 | record sanitising (CRLF, ANSI), key/value parsing, size and duration parsing, system/interfaces/logs/file-stat clients, counters absent on some models, update available/absent, `check-for-updates` waiting for completion, timeout, device-side error, VPN output redaction, backup command validation, log table fallback, error detection |
 | `internal/routeros` (versions) | 5 | component-wise comparison, `7.16.10 > 7.16.9`, release candidate ordering, downgrade detection, channel normalisation |
 | `internal/scheduler` | 7 | simple and midnight-crossing windows, weekday boundary, next start, timezone handling, daily next-run, weekday parsing |
 | `internal/monitoring` | 11 | successful poll storing metrics, auth failure status, host key change blocking the device, traffic tracker ignoring resets and gaps, bucket aggregation, gaps kept as gaps, minimum step, interface series, processed interfaces, purge, interface counters |
-| `internal/jobs` | 11 | recovery of a job whose stage may have reached the device (`requires_attention` + queue paused), safe stage rescheduled, cancel request honoured, finished jobs untouched, stage classification, cancellable statuses, fleet-wide serialisation of updates, duplicate update refused, deferral back to the queue, `NeedsAttention` parking and acknowledgement, cancellation at a safe stage |
-| `internal/backups` | 8 | unified diff headers and changes, empty diff for identical exports, reordering detected, line classification, volatile header dropped, meaningful comments kept, full backup over the mock transport (both files, SHA-256, metadata, snapshot, encrypted password, usage accounting), failed save recorded without a password |
+| `internal/jobs` | 10 | recovery of a job whose stage may have reached the device (`requires_attention` + queue paused), safe stage rescheduled, cancel request honoured, finished jobs untouched, stage classification, cancellable statuses, fleet-wide serialisation of updates, duplicate update refused, deferral back to the queue, `NeedsAttention` parking and acknowledgement, cancellation at a safe stage |
+| `internal/backups` | 10 | unified diff headers and changes, empty diff for identical exports, reordering detected, line classification, volatile header dropped, meaningful comments kept, full backup over the mock transport (both files, SHA-256, metadata, snapshot, encrypted password, usage accounting), failed save recorded without a password |
 | `internal/devices` | 15 | CSV with and without a header, BOM and CRLF, quoted commas, invalid rows, non-UTF-8 and oversized input, tag splitting, template importable, password encrypted at rest and kept on update, host key change blocking the device until approved, group deletion keeping routers, row-level import report, duplicate import, interface removal reflected |
 | `internal/updates` | 13 | policy validation, equality, install-ready calculation, check due, version parse edges, candidate recorded once with first sighting, up-to-date device clearing the candidate, no downgrade, foreign-channel block, changed target refused, low disk space, queue priority order, paused state persistence |
 | `internal/notifications` | 12 | forbidden address classes, metadata blocked even when private targets are allowed, private targets gated by the setting, loopback webhook refused, allowed when enabled, dead port, public address, truncation, deduplication, unread accounting, channel level and event filters, signed delivery |
-| `tests` | 2 | full HTTP flow (setup token, login, CSRF enforcement, groups, settings validation, device creation, list, CSV preview with duplicate, invalid host rejected, audit entries, delete with cascade) and setup-before-API refusal |
+| `internal/settings` | 3 | defaults, validation and server-only keys kept out of the settings API |
+| `tests` | 3 | full HTTP flow (setup token, login, CSRF enforcement, groups, settings validation, device creation, list, CSV preview with duplicate, invalid host rejected, audit entries, delete with cascade), setup-before-API refusal and the WebSocket handshake |
 
 ### Frontend (vitest)
 
@@ -38,8 +39,10 @@ make check       # vet + both test suites + lint + typecheck + build
 | `src/lib/format.test.ts` | N/A for missing values, byte and bitrate units, link speed, uptime, durations, percentages, utilisation ratio, milliseconds, chart bucket labels |
 | `src/components/StatusBadge.test.ts` | localised label, raw fallback for unknown status, label never replaced by colour alone, hidden label keeps the tooltip |
 | `src/stores/prefs.test.ts` | theme and locale persistence, applying without persisting, unknown stored value ignored, collapsed sidebar, server defaults not overriding an explicit choice |
+| `src/components/DeviceForm.test.ts` | save button stays clickable so validation can explain itself, required-field highlighting, connection test after filling the fields, explicit path for an unreachable router |
+| `src/components/device/OverviewTab.test.ts` | series read from the endpoint envelope, a failed request rendered as empty, a response without `points` tolerated |
 
-### Statement coverage at the first beta
+### Statement coverage at the 1.0.0 release
 
 ```bash
 go test -cover ./...
@@ -50,14 +53,15 @@ go test -cover ./...
 | `internal/scheduler` | 84% |
 | `internal/auth` | 71% |
 | `internal/crypto` | 64% |
-| `internal/jobs` | 60% |
+| `internal/jobs` | 59% |
 | `internal/devices` | 57% |
+| `internal/routeros` | 54% |
 | `internal/database` | 53% |
-| `internal/routeros` | 47% |
-| `internal/monitoring` | 44% |
+| `internal/monitoring` | 43% |
 | `internal/backups` | 37% |
 | `internal/notifications` | 34% |
-| `internal/updates` | 22% |
+| `internal/settings` | 34% |
+| `internal/updates` | 21% |
 
 Coverage is a floor, not a target. The untested remainder is mostly
 formatter-style code inside the transport client, the HTTP handler bodies

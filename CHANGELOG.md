@@ -4,7 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0]
+## [Unreleased]
+
+### Fixed
+
+- The `golangci-lint` CI job now installs golangci-lint v2.15.0 (built with the
+  same Go release as the module) through `golangci-lint-action` v9, and the
+  configuration uses the v2 `linters.exclusions` form.
+- GitHub Actions workflows use the current Node 24 action releases.
+
+## [1.0.0] - 2026-11-27
 
 - Added SNMP v1, v2c and v3 monitoring, live poll status and metric source labels.
 - Added verified rollback to a prepared RouterOS fallback partition on compatible devices.

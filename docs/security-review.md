@@ -1,6 +1,6 @@
-# Security review — v0.1.0-beta.1
+# Security review — v1.0.0
 
-This document records what was checked before the first beta, with the command
+This document records what was checked before the 1.0.0 release, with the command
 that produced each result, so the review can be repeated rather than trusted.
 
 Scope: the application as shipped in the container image, its dependency tree,
@@ -71,9 +71,13 @@ Results:
   and compared on every connection; a mismatch parks the device in
   `host_key_changed` and blocks further operations until an administrator
   confirms the new fingerprint.
-- The application shells out to nothing. ICMP is sent over an unprivileged
-  datagram socket (`golang.org/x/net/icmp`), not through `ping`(8), so there is
-  no command-injection surface and no setuid binary in the image.
+- The application opens no shell. ICMP is sent over an unprivileged datagram
+  socket (`golang.org/x/net/icmp`), not through `ping`(8). SNMP polling runs the
+  Net-SNMP client tools (`snmpget`, `snmpwalk`) through `exec.CommandContext`
+  with a fixed tool path, fixed OIDs, a host built from the validated device
+  address and no shell; the community or v3 passphrase is read from a temporary
+  `snmp.conf` in a private directory and never passed in argv. There is no
+  setuid binary in the image.
 - The private addresses in the tree are test fixtures and RFC 5737
   documentation ranges (`203.0.113.0/24`, `198.51.100.0/24`); no address of a
   real installation is committed.
@@ -173,7 +177,7 @@ deliberate, bounded choice rather than an oversight.
 
 ## 8. Residual risks
 
-Accepted for the first beta, each with the reason it is acceptable now:
+Accepted for the 1.0.0 release, each with the reason it is acceptable now:
 
 1. **HTTP is the default.** Credentials and session cookies travel unencrypted
    on the wire. Reachability is limited to a LAN or VPN, the README says so, and
@@ -187,10 +191,12 @@ Accepted for the first beta, each with the reason it is acceptable now:
    decrypt. That is why the master key lives in a separate volume.
 4. **The pinned WebSocket version is a pre-release commit**, as described in
    §1.
-5. **No hardware verification.** Every RouterOS interaction is exercised against
-   the mock transport and fixtures; the commands themselves are taken from the
-   vendor documentation but have not been replayed on a physical board in this
-   environment.
+5. **Destructive hardware paths are not verified.** Polling, health sensors,
+   latency, backups and text exports were exercised on a lab fleet of three
+   RouterOS 7.16 devices; restore, RouterOS and RouterBOOT upgrades and the ARM64
+   image still need a maintenance window. Every interaction remains covered by the
+   mock transport and fixtures, which are never described as hardware
+   verification; see [testing.md](testing.md).
 
 ## 9. Repeating this review
 

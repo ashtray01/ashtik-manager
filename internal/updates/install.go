@@ -529,11 +529,6 @@ func (s *Service) handleReboot(ctx context.Context, r *jobs.Runner) (err error) 
 	return r.Stage(ctx, "done", 100, "device rebooted")
 }
 
-func (s *Service) waitForRebootOnly(ctx context.Context, d devices.Device, oldUptime int64, timeout time.Duration) error {
-	_, err := s.waitForReturn(ctx, d, oldUptime, "", timeout)
-	return err
-}
-
 // checkDependencies enforces device dependencies and control targets.
 func (s *Service) checkDependencies(ctx context.Context, r *jobs.Runner, d devices.Device) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT depends_on_id FROM device_dependencies WHERE device_id = ?`, d.ID)

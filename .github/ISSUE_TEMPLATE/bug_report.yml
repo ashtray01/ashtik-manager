@@ -15,7 +15,7 @@ body:
     attributes:
       label: AshTik version
       description: Output of `ashtik version` or the image tag.
-      placeholder: 0.1.0-beta.1
+      placeholder: 1.0.0
     validations:
       required: true
   - type: dropdown

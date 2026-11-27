@@ -49,7 +49,7 @@ explicit interfaces. The goal is a system an administrator can reason about at
 | `routeros` | SSH transport, command templates, output parsing, version compare, typed errors | Decide policy |
 | `routeros/mock` | Fixture-driven transport for tests | Be reachable in production builds of the app |
 | `devices` | CRUD, groups, tags, credentials, host keys, CSV, dependencies | Open SSH sessions itself |
-| `monitoring` | Metric store, traffic rates, ping, cache, poller | Execute updates or backups |
+| `monitoring` | Metric store, SSH and SNMP polling, traffic rates, ping, cache, poller | Execute updates or backups |
 | `scheduler` | Maintenance windows, weekdays, jitter planning | Persist state |
 | `jobs` | Persistent job records, stages, device and global locks | Implement a specific operation |
 | `backups` | Backup/export creation, download, retention, snapshots, diff, restore | Decide update policy |
@@ -145,6 +145,9 @@ time and short transactions. Schema highlights:
   credentials and the approved host key live in their own table, encrypted.
 - `device_interfaces`, `device_metrics`, `interface_metrics` — current state and
   time series, indexed by `(device_id, ts)`.
+- `device_snmp` — per-device SNMP version, encrypted community or v3
+  credentials and polling preferences; the poller falls back to SSH when a
+  metric is unavailable over SNMP.
 - `update_policies`, `update_candidates`, `update_history` — policy per device,
   first sighting per version, results over time.
 - `backup_policies`, `backups`, `config_snapshots` — files on disk, metadata and

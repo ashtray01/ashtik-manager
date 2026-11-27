@@ -92,7 +92,7 @@ func (p *Poller) scheduleSNMP(ctx context.Context, d devices.Device, now time.Ti
 		if err != nil {
 			return
 		}
-		defer os.RemoveAll(dir)
+		defer func() { _ = os.RemoveAll(dir) }()
 		if err = os.WriteFile(filepath.Join(dir, "snmp.conf"), config, 0600); err != nil {
 			return
 		}

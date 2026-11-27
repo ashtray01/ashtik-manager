@@ -266,7 +266,7 @@ Details: [docs/upgrade.md](docs/upgrade.md).
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — modules, schema, concurrency, decisions
-- [ROADMAP.md](ROADMAP.md) — phase checklist and beta status
+- [ROADMAP.md](ROADMAP.md) — phase checklist and release status
 - [docs/install.md](docs/install.md) — installation on Debian 13 / LXC
 - [docs/upgrade.md](docs/upgrade.md) — upgrading the application
 - [docs/disaster-recovery.md](docs/disaster-recovery.md) — losing access, restoring a router

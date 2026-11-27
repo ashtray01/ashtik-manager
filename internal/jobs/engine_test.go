@@ -30,7 +30,9 @@ func newEngine(t *testing.T, workers int) (*jobs.Engine, *database.DB) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	e := jobs.New(jobs.Deps{DB: db, Logger: logger, MaxWorkers: workers,
 		Events: events.PublisherNop})
-	e.Start(ctx)
+	if err := e.Start(ctx); err != nil {
+		t.Fatalf("start job engine: %v", err)
+	}
 	t.Cleanup(e.Stop)
 	return e, db
 }

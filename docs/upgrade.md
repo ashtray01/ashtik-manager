@@ -70,8 +70,8 @@ under a different master key.
 
 ## Upgrading from an earlier development build
 
-Version 0.1.0-beta.1 is the first published release. A design file from an earlier
-local build is not supported; export the device list, deploy fresh and re-import
+Version 1.0.0 is the first published release. A database from an earlier local
+build is not supported; export the device list, deploy fresh and re-import
 it through **Devices → Import CSV**. Router passwords must be re-entered because
 they are bound to the master key of that installation.
 

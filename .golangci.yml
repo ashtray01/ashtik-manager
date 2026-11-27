@@ -10,6 +10,11 @@ linters:
     - bodyclose
     - misspell
     - unconvert
+  exclusions:
+    # The frontend has its own ESLint/tsc toolchain; web/ also holds
+    # node_modules on a developer machine.
+    paths:
+      - web
   settings:
     misspell:
       # RouterOS is the vendor's product name, not a typo of "routers".
@@ -40,5 +45,3 @@ linters:
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
-  exclude-dirs:
-    - web

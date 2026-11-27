@@ -1,7 +1,7 @@
 # HANDOFF — AshTik Manager
 
 Точка передачи контекста между сессиями разработки. Обновляется по мере продвижения.
-Последнее обновление: 2026-11-27 (сессия 6, лабораторный парк RouterOS 7.16).
+Последнее обновление: 2026-11-27 (сессия 7, CI и вычитка документации).
 
 ## Что это
 
@@ -31,21 +31,23 @@ SQLite + встроенный Vue 3 SPA. Единственный админис
 | Документация (README, ARCHITECTURE, ROADMAP, SECURITY, CONTRIBUTING, CHANGELOG, docs/) | готово |
 | Тесты фронтенда (vitest), интеграционные и WebSocket-тесты | готово |
 | Финальная проверка безопасности | готово, см. `docs/security-review.md` |
-| SNMP-опрос интерфейсов | проект готов: `docs/snmp-interfaces.md`, код не начат |
-| Сценарные тесты из ТЗ | готово, см. `docs/testing.md` (130 тестов Go + 27 vitest) |
+| SNMP v1/v2c/v3 (CPU, RAM, диск, интерфейсы), настройки на устройстве | готово, остальные метрики — по SSH и ICMP |
+| Сценарные тесты из ТЗ | готово, см. `docs/testing.md` (136 тестов Go + 28 vitest) |
 | Найденные дефекты | исправлены, см. две таблицы ниже |
 | Проверка на физическом MikroTik | частично: лабораторный парк из трёх ROS 7.16 пройден |
-| ARM64-образ, публикация | **за владельцем** |
+| ARM64-образ | не проверен: нужен ARM-хост |
+| Публикация | v1.0.0 опубликован 2026-11-27 (тег и образ в GHCR) |
 
 ## Проверки, которые уже проходят
 
 ```bash
-GOFLAGS=-p=2 go test ./...                    # 130 тестов, все пакеты ok
+GOFLAGS=-p=2 go test ./...                    # 136 тестов, все пакеты ok
 GOFLAGS=-p=2 go test -race ./...              # без гонок
 go vet ./...                                  # без замечаний
+golangci-lint run                             # v2.15.0, 0 issues
 cd web && npm run typecheck                   # 0 ошибок
 cd web && npm run lint                        # без замечаний
-cd web && npm run test                        # 27 тестов, 5 файлов
+cd web && npm run test                        # 28 тестов, 5 файлов
 cd web && npm run build                       # dist в webassets/dist
 make vulncheck                                # No vulnerabilities found
 make secrets                                  # секретов нет
@@ -99,6 +101,27 @@ WS без cookie → 401, SPA и deep-link отдаются, `/etc/passwd` че�
 | IPv4/IPv6 наезжают друг на друга | у grid-детей `min-width: auto`, таблицы без контейнера прокрутки | `min-width: 0`, `.table-wrap`, панели адресов на всю ширину |
 | Нельзя создать филиал/тег из формы устройства | — | inline-создание в `DeviceForm.vue`, списки перезагружаются событием `meta-changed` |
 
+## Сессия 7 — CI и документация
+
+Первый прогон CI на GitHub упал на шаге `golangci-lint`: `golangci-lint-action@v6`
+с `version: latest` ставит v1.64.8, собранный Go 1.24, а модуль требует Go 1.27.4 —
+`can't load config: the Go language version (go1.24) used to build golangci-lint is
+lower than the targeted Go version (1.27.4)`. Кроме того, `.golangci.yml` содержал
+`issues.exclude-dirs`, который в формате v2 недопустим (`config verify` → exit 3).
+
+| Симптом | Причина | Исправление |
+|---|---|---|
+| CI job Go падает до линтинга | действие ставит golangci-lint v1, несовместимый с Go 1.27 | `golangci-lint-action@v9`, версия закреплена `v2.15.0` |
+| `golangci-lint config verify` падает | `issues.exclude-dirs` удалён в v2 | `linters.exclusions.paths: [web]` |
+| 7 замечаний линтера | errcheck, staticcheck QF1001/QF1008, unused | проверка `e.Start`, `defer func(){ _ = os.RemoveAll(...) }`, закон де Моргана, убраны селектор `Mock` и два неиспользуемых помощника |
+| Warning Node.js 20 | действия старых мажоров | checkout v7, setup-go v7, setup-node v7, upload-artifact v7, golangci-lint-action v9, docker-* v4–v7, gitleaks-action v3 |
+| В образе CI была версия 0.1.0-beta.1 | версия зашита в workflow | версия читается из `internal/version/version.go` |
+
+Документация приведена к фактическому релизу v1.0.0: таблица поддерживаемых версий,
+примеры установки и обновления, заголовок security review, покрытие и количество
+тестов, статусы ROADMAP, placeholder в шаблоне issue. Устаревшие упоминания beta в
+ТЗ заменены на v1.0.0.
+
 ## Особенности RouterOS, подтверждённые на железе
 
 - `/export show-sensitive` — флаг; `=no` даёт `expected end of command`, ошибка уходит
@@ -115,15 +138,13 @@ WS без cookie → 401, SPA и deep-link отдаются, `/etc/passwd` че�
 
 ## Следующие шаги (в порядке приоритета)
 
-1. Реализовать SNMP-опрос интерфейсов по `docs/snmp-interfaces.md`: схема и API,
-   шифрование community, клиент, ветка в поллере, тесты. Это самая крупная
-   незакрытая функциональность.
-2. Добавить скорость линка через `/interface ethernet monitor` (сейчас в таблице
+1. Добавить скорость линка через `/interface ethernet monitor` (сейчас в таблице
    интерфейсов «—»): отдельный опрос и разбор таблицы monitor.
-3. Пройти оставшуюся матрицу на оборудовании: restore на лабораторном устройстве,
+2. Пройти оставшуюся матрицу на оборудовании: restore на лабораторном устройстве,
    обновление RouterOS и RouterBOOT, поведение при обрыве SSH.
-4. Собрать и проверить arm64-образ, включить платформу в release workflow.
-5. Публикация репозитория и тега v0.1.0-beta.1 — только с разрешения владельца.
+3. Собрать и проверить arm64-образ, включить платформу в release workflow.
+4. Поддерживать зависимости и CI: `golangci-lint` закреплён на v2.15.0, действие —
+   `golangci-lint-action@v9`; при обновлении Go поднимать и версию линтера.
 
 ## Ключевые архитектурные решения
 
@@ -175,9 +196,9 @@ ASHTIK_DATA_DIR=/tmp/at/data ASHTIK_SECRETS_DIR=/tmp/at/secrets \
 make docker && docker compose up -d && docker compose logs -f
 ```
 
-## Definition of done для beta
+## Definition of done для 1.0.0
 
 Все пункты из раздела «Критерии готовности» ТЗ закрыты кодом и тестами, кроме
-полной матрицы проверок на оборудовании (restore, RouterBOOT, обновление), ARM64 и
-публикации — они за владельцем. Остаточные риски перечислены в
+полной матрицы проверок на оборудовании (restore, RouterBOOT, обновление) и ARM64 —
+они остаются за владельцем. Остаточные риски перечислены в
 `docs/security-review.md`, ограничения — в `ROADMAP.md` и `CHANGELOG.md`.

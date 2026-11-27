@@ -2,7 +2,7 @@
 
 The phases follow the original specification. A checked item means the code is
 implemented, wired into the application and covered by automated tests. Items
-marked **(hardware)** need confirmation on a physical MikroTik before the beta
+marked **(hardware)** need confirmation on a physical MikroTik before the release
 can be called stable — see [docs/testing.md](docs/testing.md).
 
 Legend: `[x]` done and tested · `[~]` implemented, needs hardware confirmation ·
@@ -56,6 +56,9 @@ Legend: `[x]` done and tested · `[~]` implemented, needs hardware confirmation 
 - [x] Status model: online, offline, degraded, auth failed, host key changed,
       updating, rebooting, monitoring disabled, unknown
 - [x] CPU, RAM, disk, uptime, temperature and health sensors
+- [x] Optional SNMP v1, v2c and v3 polling for CPU, memory, storage, uptime and
+      interface counters, with encrypted credentials, per-device settings and
+      SSH as the fallback
 - [x] Interface inventory with counters and link speed
 - [x] Traffic rates from counter deltas with reboot/reset/missed-sample guards
 - [x] Metrics store with batch writes, retention and read-time aggregation
@@ -92,6 +95,8 @@ Legend: `[x]` done and tested · `[~]` implemented, needs hardware confirmation 
 - [x] Install, wait, verify version + uptime + control addresses, then report
 - [x] RouterBOOT upgrade with reboot when required, skipped on CHR and
       unsupported boards
+- [x] Verified rollback to a prepared RouterOS fallback partition on compatible
+      devices
 - [x] Job restoration after restart; unsafe steps never repeated
 - [~] End-to-end RouterOS upgrade on a real router **(hardware)**
 - [~] RouterBOOT upgrade and post-boot verification **(hardware)**
@@ -121,7 +126,7 @@ Legend: `[x]` done and tested · `[~]` implemented, needs hardware confirmation 
 - [x] Notification delivery never blocks monitoring or updates; duplicate
       suppression per version and per recurring fault
 
-## Phase 8 — Beta release
+## Phase 8 — First release
 
 - [x] Go unit and integration tests, race-enabled CI job
 - [x] `go vet`, golangci-lint, govulncheck in CI
@@ -137,9 +142,11 @@ Legend: `[x]` done and tested · `[~]` implemented, needs hardware confirmation 
       space, backup failure, changed available version, counter-less interfaces,
       one update at a time, host key approval, duplicate suppression and webhook
       signing (`docs/testing.md`)
-- [ ] Hardware verification pass across the lab fleet
+- [~] Hardware verification pass across the lab fleet (three RouterOS 7.16
+      devices passed; restore, RouterBOOT and a full upgrade still need a
+      maintenance window)
 - [ ] ARM64 image verified on an ARM host
-- [ ] Public release and repository publication (requires owner approval)
+- [x] Public release and repository publication (v1.0.0, 2026-11-27)
 
 ## Out of scope for the first release
 

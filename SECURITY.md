@@ -7,7 +7,7 @@ of the application as a compromise of the routers it manages.
 
 | Version | Supported |
 |---|---|
-| 0.1.x (beta) | yes, fixes land on `main` |
+| 1.0.x | yes, fixes land on `main` |
 | older | no |
 
 ## Reporting a vulnerability
@@ -57,6 +57,10 @@ Out of scope:
   concatenated into a RouterOS command.
 - Timeouts on dial and per command, bounded output size, one SSH session per
   device regardless of connected browsers.
+- SNMP polling calls Net-SNMP `snmpget`/`snmpwalk` without a shell, with fixed
+  OIDs and a validated host; v1/v2c communities and v3 credentials are written to
+  a temporary per-device `snmp.conf` (mode 0600) and never appear on the command
+  line.
 
 **Secrets at rest**
 
@@ -95,10 +99,12 @@ Out of scope:
 
 - A small dependency set: chi, gorilla/websocket, pkg/sftp, `golang.org/x/crypto`,
   `golang.org/x/net` and the pure-Go SQLite driver. No ORM, no template engine
-  beyond the embedded SPA.
-- `govulncheck -mode=binary` runs on the built binary in CI and before a release;
+  beyond the embedded SPA. The container adds only the Net-SNMP client tools and
+  CA certificates.
+- `govulncheck ./...` runs in CI; `make vulncheck` scans the built binary in
+  binary mode, which needs less memory than source mode on a small host;
   `npm audit` covers the frontend, production and dev trees.
-- One advisory was open at the first beta: `gorilla/websocket` v1.5.3 generated
+- One advisory was open before the 1.0.0 release: `gorilla/websocket` v1.5.3 generated
   frame mask keys from `math/rand` (GO-2026-6278). The build pins the upstream
   fix commit `v1.5.4-0.20240701034025-d67f41855da4` until a tagged release carries
   it. See [docs/security-review.md](docs/security-review.md).

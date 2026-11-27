@@ -938,7 +938,7 @@ func (c *Client) ActivateRollback(ctx context.Context, version string) error {
 			continue
 		}
 		name := Field(p.Fields, "name")
-		if name != fallback && !(fallback == "next" && len(parts) == 2) {
+		if name != fallback && (fallback != "next" || len(parts) != 2) {
 			continue
 		}
 		fields := strings.Fields(strings.TrimPrefix(Field(p.Fields, "version"), "RouterOS "))

@@ -91,15 +91,6 @@ func fieldValue(command, prefix string) string {
 	return ""
 }
 
-func lastSaveName(m *mock.Mock) string {
-	for _, c := range m.Executed() {
-		if strings.HasPrefix(c, "/system backup save") {
-			return fieldValue(c, "name=")
-		}
-	}
-	return ""
-}
-
 // roundedBinaryContent is large enough that RouterOS prints it as "0.2KiB",
 // which ParseSize turns back into 204 bytes - four more than the real file.
 var roundedBinaryContent = []byte(strings.Repeat("B", 200))

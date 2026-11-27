@@ -453,7 +453,7 @@ type timeoutRecordingTransport struct {
 func (t *timeoutRecordingTransport) ExecWithTimeout(ctx context.Context, command string, timeout time.Duration) (string, error) {
 	t.calls++
 	t.timeout = timeout
-	return t.Mock.Exec(ctx, command)
+	return t.Exec(ctx, command)
 }
 
 func TestBackupCommandsUseLongTimeout(t *testing.T) {

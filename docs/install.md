@@ -39,7 +39,7 @@ chmod 600 .env
 Set at minimum:
 
 ```ini
-ASHTIK_VERSION=0.1.0-beta.1
+ASHTIK_VERSION=1.0.0
 ASHTIK_BIND_ADDR=10.20.0.10      # LAN/VPN address, or 127.0.0.1 behind a proxy
 ASHTIK_PORT=8080
 ASHTIK_TZ=Europe/Moscow          # container clock only
@@ -65,7 +65,8 @@ Expected first-run log lines:
 ```
 level=WARN msg="new master key generated; back it up separately from the database" path=/secrets/master.key
 level=INFO msg="migration applied" version=0001_init
-level=INFO msg="starting AshTik Manager" version=0.1.0-beta.1 addr=:8080
+level=INFO msg="migration applied" version=0002_snmp
+level=INFO msg="starting AshTik Manager" version=1.0.0 addr=:8080
 ```
 
 If `ASHTIK_SETUP_TOKEN` was empty, read the generated token:

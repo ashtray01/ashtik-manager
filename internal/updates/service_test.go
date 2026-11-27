@@ -85,7 +85,9 @@ func newHarness(t *testing.T, transport routeros.Transport) *harness {
 	})
 	svc.RegisterJobs()
 
-	engine.Start(ctx)
+	if err := engine.Start(ctx); err != nil {
+		t.Fatalf("start job engine: %v", err)
+	}
 	t.Cleanup(engine.Stop)
 
 	return &harness{
