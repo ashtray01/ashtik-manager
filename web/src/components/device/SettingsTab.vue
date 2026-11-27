@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Pencil,
@@ -20,6 +20,53 @@ const props = defineProps<{ device: Device }>()
 const emit = defineEmits<{ edit: []; delete: []; changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
+
+const snmpVersion = ref('')
+const community = ref('public')
+const storedVersion = ref('')
+const snmpStatus = ref('loading')
+const snmpLast = ref(0)
+let snmpTimer: number | undefined
+const snmpUser = ref('')
+const snmpAuth = ref('')
+const snmpPrivacy = ref('')
+const snmpBusy = ref(false)
+async function loadSNMP(reset = false) {
+  const id = props.device.id
+  try {
+    const result = await api<{version:string; state:string; last_success:number}>(`/devices/${id}/snmp`)
+    if (id !== props.device.id) return
+    storedVersion.value = result.version
+    snmpStatus.value = result.state
+    snmpLast.value = result.last_success
+    if (reset) {
+      snmpVersion.value = result.version
+      community.value = result.version ? '' : 'public'
+    }
+  } catch {
+    if (id === props.device.id) snmpStatus.value = 'unavailable'
+  }
+}
+watch(() => props.device.id, () => {
+  snmpUser.value = snmpAuth.value = snmpPrivacy.value = ''
+  snmpStatus.value = 'loading'
+  void loadSNMP(true)
+}, { immediate: true })
+onMounted(() => { snmpTimer = window.setInterval(() => { if (!document.hidden) void loadSNMP() }, 2500) })
+onBeforeUnmount(() => window.clearInterval(snmpTimer))
+async function saveSNMP() {
+  snmpBusy.value = true
+  try {
+    await api(`/devices/${props.device.id}/snmp`, {method:'PUT', body:{
+      version:snmpVersion.value, community:community.value, username:snmpUser.value,
+      auth:snmpAuth.value, privacy:snmpPrivacy.value,
+    }})
+    snmpAuth.value = snmpPrivacy.value = ''
+    await loadSNMP(true)
+    toasts.success(t('common.success'))
+  } catch (err) { toasts.push('error', errorMessage(err)) }
+  finally { snmpBusy.value = false }
+}
 
 const passwordOpen = ref(false)
 const password = ref('')
@@ -129,6 +176,20 @@ onMounted(() => {
 
 <template>
   <div class="stack">
+    <form class="panel panel-body row row-wrap snmp-form" @submit.prevent="saveSNMP">
+      <label>SNMP <select v-model="snmpVersion" class="select"><option value="">{{ t('common.disabled') }}</option><option>1</option><option>2c</option><option>3</option></select></label>
+      <label v-if="snmpVersion && snmpVersion !== '3'">Community <input v-model="community" class="input" type="password" autocomplete="new-password" :placeholder="storedVersion ? t('device.snmpKeep') : 'public'" /></label>
+      <template v-if="snmpVersion === '3'">
+        <label>{{ t('devices.fields.username') }} <input v-model="snmpUser" class="input" required /></label>
+        <label>Auth (SHA) <input v-model="snmpAuth" class="input" type="password" minlength="8" autocomplete="new-password" required /></label>
+        <label>Privacy (AES) <input v-model="snmpPrivacy" class="input" type="password" minlength="8" autocomplete="new-password" required /></label>
+      </template>
+      <button class="btn" :disabled="snmpBusy || snmpStatus === 'loading'"><span v-if="snmpBusy" class="spinner" />{{ t('common.save') }}</button>
+      <div class="hint snmp-status" role="status">
+        {{ t(`device.snmpState.${snmpStatus}`) }}
+        <span v-if="snmpLast"> · {{ t('device.snmpLast', { time: formatDate(snmpLast) }) }}</span>
+      </div>
+    </form>
     <div class="row row-wrap">
       <button class="btn btn-primary" type="button" @click="emit('edit')">
         <Pencil :size="15" /> {{ t('devices.edit') }}
@@ -281,3 +342,9 @@ onMounted(() => {
     </BaseModal>
   </div>
 </template>
+
+<style scoped>
+.snmp-form { align-items: end; }
+.snmp-form label { display: grid; gap: 4px; }
+.snmp-status { flex-basis: 100%; }
+</style>

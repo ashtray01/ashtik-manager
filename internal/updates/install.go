@@ -105,15 +105,16 @@ func (s *Service) handleInstall(ctx context.Context, r *jobs.Runner) (err error)
 	}
 
 	// ---- Mandatory backup ---------------------------------------------------
-	if s.backups != nil {
-		if err := r.Stage(ctx, "backup", 0, "creating a mandatory backup before the update"); err != nil {
-			return err
-		}
-		if _, err := s.backups.CreateNow(ctx, d.ID, backups.ReasonPreUpdate, job.ID, func(stage, msg string) {
-			_ = r.Stage(ctx, "backup", 0, msg)
-		}); err != nil {
-			return fmt.Errorf("pre-update backup failed: %w", err)
-		}
+	if s.backups == nil {
+		return errors.New("backup service unavailable; installation cancelled")
+	}
+	if err := r.Stage(ctx, "backup", 0, "creating a mandatory backup before the update"); err != nil {
+		return err
+	}
+	if _, err := s.backups.CreateNow(ctx, d.ID, backups.ReasonPreUpdate, job.ID, func(stage, msg string) {
+		_ = r.Stage(ctx, "backup", 0, msg)
+	}); err != nil {
+		return fmt.Errorf("pre-update backup failed: %w", err)
 	}
 
 	// ---- Send the installation ---------------------------------------------
@@ -167,6 +168,11 @@ func (s *Service) handleInstall(ctx context.Context, r *jobs.Runner) (err error)
 	resAfter, err := s.waitForReturn(ctx, d, beforeUptime, target, timeout)
 	if err != nil {
 		s.historyFinish(ctx, historyID, "failure", err.Error())
+		if versionsEqual(resAfter.Version, installed) {
+			r.SetResult("returned_version", installed)
+			sent = false
+			s.setStatus(d.ID, devices.StatusOnline, "previous_version_running")
+		}
 		return jobs.NeedsAttention(err)
 	}
 
@@ -222,6 +228,9 @@ func (s *Service) waitForReturn(ctx context.Context, d devices.Device, oldUptime
 			if rerr == nil {
 				rebooted := oldUptime <= 0 || res.UptimeSeconds < oldUptime
 				match := target == "" || versionsEqual(res.Version, target)
+				if rebooted && oldUptime > 0 && !match {
+					return res, fmt.Errorf("router rebooted and is reachable with RouterOS %s (expected %s)", res.Version, target)
+				}
 				if rebooted && match {
 					return res, nil
 				}
@@ -477,12 +486,29 @@ func (s *Service) handleReboot(ctx context.Context, r *jobs.Runner) (err error) 
 		cleanup()
 		return err
 	}
+	rollback := stringPayload(job.Payload, "rollback")
+	kind, target := "reboot", res.Version
+	if rollback != "" {
+		if !versionsEqual(res.Version, stringPayload(job.Payload, "current")) {
+			cleanup()
+			return errors.New("running version changed before rollback")
+		}
+
+		kind, target = "rollback", rollback
+	}
 	s.setStatus(d.ID, devices.StatusRebooting, "manual_reboot")
-	historyID := s.historyStart(ctx, job.ID, d.ID, "reboot", res.Version, res.Version, "")
+	historyID := s.historyStart(ctx, job.ID, d.ID, kind, res.Version, target, "")
 	sent = true
 	if err := r.Stage(ctx, "reboot_sent", 0, "reboot command sent"); err != nil {
 		cleanup()
 		return err
+	}
+	if rollback != "" {
+		if err := client.ActivateRollback(ctx, rollback); err != nil {
+			cleanup()
+			s.historyFinish(ctx, historyID, "failure", err.Error())
+			return jobs.NeedsAttention(err)
+		}
 	}
 	if err := client.Reboot(ctx); err != nil {
 		cleanup()
@@ -494,7 +520,7 @@ func (s *Service) handleReboot(ctx context.Context, r *jobs.Runner) (err error) 
 	if err := r.SetStatus(ctx, jobs.StatusVerifying, "verifying the device after reboot"); err != nil {
 		return err
 	}
-	if err := s.waitForRebootOnly(ctx, d, res.UptimeSeconds, s.verifyTimeout()); err != nil {
+	if _, err := s.waitForReturn(ctx, d, res.UptimeSeconds, target, s.verifyTimeout()); err != nil {
 		s.historyFinish(ctx, historyID, "failure", err.Error())
 		return jobs.NeedsAttention(err)
 	}

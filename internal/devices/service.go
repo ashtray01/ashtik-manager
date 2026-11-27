@@ -623,7 +623,8 @@ func (s *Service) Scan(ctx context.Context, id string) (Preview, error) {
 		return Preview{}, err
 	}
 	c := routeros.NewClient(t)
-	info, err := c.System(ctx)
+	stored, _ := s.GetInfo(ctx, id)
+	info, err := c.SystemForVersion(ctx, stored.Features.HealthUnsupportedVersion)
 	if err != nil {
 		return Preview{}, err
 	}

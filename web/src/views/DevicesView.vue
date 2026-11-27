@@ -7,18 +7,16 @@ import {
   Upload,
   FolderTree,
   RefreshCw,
-  MoreVertical,
-  Pencil,
-  Trash2,
-  ExternalLink,
+
   ShieldAlert,
   Router,
 } from '@lucide/vue'
+import ActionMenu from '@/components/ActionMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import DeviceForm from '@/components/DeviceForm.vue'
 import CSVImportModal from '@/components/CSVImportModal.vue'
 import GroupManager from '@/components/GroupManager.vue'
-import BaseModal from '@/components/BaseModal.vue'
+
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { api } from '@/lib/api'
 import { realtime } from '@/lib/ws'
@@ -51,7 +49,6 @@ const formOpen = ref(false)
 const editDevice = ref<Device | null>(null)
 const csvOpen = ref(false)
 const groupsOpen = ref(false)
-const actionsDevice = ref<DeviceRow | null>(null)
 const deleteDevice = ref<DeviceRow | null>(null)
 const deleteBusy = ref(false)
 
@@ -159,7 +156,7 @@ function openCreate() {
 
 function openEdit(device: DeviceRow) {
   editDevice.value = device
-  actionsDevice.value = null
+
   formOpen.value = true
 }
 
@@ -323,9 +320,11 @@ onBeforeUnmount(() => {
             </td>
             <td class="dim small">{{ device.last_seen_at ? formatRelative(device.last_seen_at) : t('common.never') }}</td>
             <td class="actions-cell">
-              <button class="icon-btn" :title="t('common.actions')" @click="actionsDevice = device">
-                <MoreVertical :size="15" />
-              </button>
+              <ActionMenu>
+                <button class="btn" @click="openDevice(device)">{{ t('dashboard.openDevice') }}</button>
+                <button class="btn" @click="openEdit(device)">{{ t('common.edit') }}</button>
+                <button class="btn btn-danger" @click="deleteDevice = device">{{ t('common.delete') }}</button>
+              </ActionMenu>
             </td>
           </tr>
         </tbody>
@@ -355,24 +354,7 @@ onBeforeUnmount(() => {
   <CSVImportModal v-model="csvOpen" @imported="onSaved" />
   <GroupManager v-model="groupsOpen" :groups="groups" :tags="tags" @changed="onSaved" />
 
-  <BaseModal
-    :model-value="Boolean(actionsDevice)"
-    :title="actionsDevice?.name || ''"
-    width="narrow"
-    @update:model-value="actionsDevice = null"
-  >
-    <div v-if="actionsDevice" class="stack">
-      <button class="btn btn-block" type="button" @click="openDevice(actionsDevice)">
-        <ExternalLink :size="15" /> {{ t('dashboard.openDevice') }}
-      </button>
-      <button class="btn btn-block" type="button" @click="openEdit(actionsDevice)">
-        <Pencil :size="15" /> {{ t('common.edit') }}
-      </button>
-      <button class="btn btn-danger btn-block" type="button" @click="deleteDevice = actionsDevice; actionsDevice = null">
-        <Trash2 :size="15" /> {{ t('common.delete') }}
-      </button>
-    </div>
-  </BaseModal>
+
 
   <ConfirmDialog
     :model-value="Boolean(deleteDevice)"

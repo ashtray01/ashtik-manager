@@ -17,9 +17,10 @@ const update = ref<UpdateInfo | null>(props.initial ?? null)
 const history = ref<UpdateHistoryRow[]>([])
 const loading = ref(false)
 const error = ref('')
-const action = ref<'' | 'install' | 'routerboot'>('')
+const action = ref<'' | 'install' | 'routerboot' | 'rollback'>('')
 const busy = ref(false)
 
+const previous = computed(() => history.value.find(row => row.kind === 'routeros'))
 const routerbootAvailable = computed(
   () =>
     Boolean(props.info?.routerboard) &&
@@ -60,7 +61,10 @@ async function confirmAction() {
   if (!action.value) return
   busy.value = true
   try {
-    if (action.value === 'install') {
+    if (action.value === 'rollback') {
+      await api(`/devices/${props.device.id}/reboot`, {method: 'POST', body: {confirm:'ROLLBACK', rollback_version:previous.value?.from_version}})
+      toasts.success(t('updates.rollbackQueued'))
+    } else if (action.value === 'install') {
       await api(`/devices/${props.device.id}/install-update`, {
         method: 'POST',
         body: { target_version: update.value?.candidate?.version ?? '', confirm: true },
@@ -103,6 +107,7 @@ function resultBadge(result: string): string {
       >
         <Download :size="15" /> {{ t('updates.install') }}
       </button>
+      <button v-if="previous && previous.from_version !== update?.installed_version && (!info?.disk_total || info.disk_total >= 60 * 1024 * 1024)" class="btn" @click="action = 'rollback'">{{ t('updates.rollback') }} · {{ previous.from_version }}</button>
       <button class="btn" type="button" :disabled="!routerbootAvailable" @click="action = 'routerboot'">
         <ArrowUpCircle :size="15" /> {{ t('updates.routerbootUpgrade') }}
       </button>
@@ -111,6 +116,7 @@ function resultBadge(result: string): string {
         <RefreshCw :size="14" :class="{ spin: loading }" /> {{ t('common.refresh') }}
       </button>
     </div>
+    <div v-if="info?.disk_total && info.disk_total < 60 * 1024 * 1024" class="notice">{{ t('updates.smallFlash') }}</div>
     <div v-if="error" class="notice danger">{{ error }}</div>
 
     <div class="chart-grid">
@@ -175,11 +181,12 @@ function resultBadge(result: string): string {
       </div>
     </section>
 
-    <BaseModal :model-value="Boolean(action)" :title="t('updates.install')" width="narrow" @update:model-value="action = ''">
+    <BaseModal :model-value="Boolean(action)" :title="action === 'rollback' ? t('updates.rollback') : t('updates.install')" width="narrow" @update:model-value="action = ''">
       <div v-if="action === 'install'">
         <p>{{ t('updates.installConfirmTitle', { version: update?.candidate?.version || '', name: device.name }) }}</p>
         <div class="notice warning"><ShieldAlert :size="15" /> {{ t('updates.installConfirmText') }}</div>
       </div>
+      <p v-else-if="action === 'rollback'">{{ t('updates.rollbackConfirm', {version: previous?.from_version}) }}</p>
       <div v-else>
         <p>{{ t('updates.routerbootConfirm', { name: device.name }) }}</p>
         <div class="notice warning"><ShieldAlert :size="15" /> {{ t('updates.installConfirmText') }}</div>

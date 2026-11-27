@@ -2,8 +2,8 @@ package server
 
 import (
 	"context"
+	"github.com/ashtik/ashtik-manager/internal/jobs"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -53,6 +53,9 @@ func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.writeDeviceError(w, err)
 		return
+	}
+	if r.URL.Query().Get("view") == "1" {
+		s.deps.Poller.View(id)
 	}
 	info, _ := s.deps.Devices.GetInfo(ctx, id)
 	ifaces, _ := s.deps.Devices.ListInterfaces(ctx, id)
@@ -369,16 +372,23 @@ func (s *Server) handleRouterbootUpgrade(w http.ResponseWriter, r *http.Request)
 func (s *Server) handleDeviceReboot(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Confirm string `json:"confirm"`
+		Version string `json:"rollback_version"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if strings.TrimSpace(req.Confirm) != "REBOOT" {
+	if (req.Version == "" && req.Confirm != "REBOOT") || (req.Version != "" && req.Confirm != "ROLLBACK") {
 		writeError(w, http.StatusBadRequest, "confirmation_required", "type REBOOT to confirm")
 		return
 	}
 	id := chi.URLParam(r, "id")
-	job, err := s.deps.Updates.RebootNow(r.Context(), id, metaFrom(r).Actor, clientIP(r))
+	var job jobs.Job
+	var err error
+	if req.Version != "" {
+		job, err = s.deps.Updates.RollbackNow(r.Context(), id, metaFrom(r).Actor, clientIP(r), req.Version)
+	} else {
+		job, err = s.deps.Updates.RebootNow(r.Context(), id, metaFrom(r).Actor, clientIP(r))
+	}
 	if err != nil {
 		writeError(w, http.StatusConflict, "reboot_failed", err.Error())
 		return

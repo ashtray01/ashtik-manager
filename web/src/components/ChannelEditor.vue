@@ -282,7 +282,7 @@ function levelLabel(level: string): string {
         <div class="form-grid two">
           <div class="field"><label class="label" for="tg-token">{{ t('channels.telegram.token') }}</label><input id="tg-token" v-model="telegram.bot_token" class="input mono" type="password" autocomplete="new-password" /><span class="hint">{{ t('channels.secretsKept') }}</span></div>
           <div class="field"><label class="label" for="tg-chat">{{ t('channels.telegram.chatID') }}</label><input id="tg-chat" v-model="telegram.chat_id" class="input mono" /></div>
-          <div class="field"><label class="label" for="tg-proxy">{{ t('channels.telegram.proxy') }}</label><input id="tg-proxy" v-model="telegram.proxy_url" class="input mono" placeholder="http://proxy:3128" /></div>
+          <div class="field"><label class="label" for="tg-proxy">{{ t('channels.telegram.proxy') }}</label><input id="tg-proxy" v-model="telegram.proxy_url" class="input mono" placeholder="http://proxy:3128" /><span class="hint">{{ t('channels.telegram.proxyHint') }}</span></div>
         </div>
       </fieldset>
 

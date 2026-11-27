@@ -78,6 +78,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 <template>
   <div class="stack">
+    <div>{{ t('logs.description') }}</div>
     <div class="row row-wrap">
       <input v-model="filter" class="input" style="width: 220px; height: 30px" type="search" :placeholder="t('logs.filter')" />
       <select v-model="topic" class="select" style="width: auto; height: 30px">
@@ -103,6 +104,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <div class="dim xs">{{ filtered.length }} {{ t('logs.lines') }}</div>
     <div v-if="!filtered.length && !loading" class="empty panel">{{ t('logs.empty') }}</div>
     <div v-else class="logs">
+      <div class="log-line"><strong>{{ t('logs.timeColumn') }}</strong><strong>{{ t('logs.topicColumn') }}</strong><strong>{{ t('logs.messageColumn') }}</strong></div>
       <div v-for="(entry, index) in filtered" :key="`${entry.received}-${index}`" class="log-line" :class="levelOf(entry)">
         <span class="log-time">{{ entry.time }}</span>
         <span class="log-topic" :title="entry.topics">{{ entry.topics }}</span>
@@ -113,6 +115,9 @@ onBeforeUnmount(() => window.clearInterval(timer))
 </template>
 
 <style scoped>
+.logs { display: grid; grid-template-columns: fit-content(22ch) fit-content(26ch) minmax(12ch, 1fr); }
+.logs .log-line { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.logs .log-topic { white-space: normal; }
 .spin {
   animation: spin 0.8s linear infinite;
 }

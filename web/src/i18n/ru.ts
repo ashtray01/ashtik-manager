@@ -175,6 +175,8 @@ export default {
     refreshDevice: 'Обновить',
   },
   devices: {
+    deviceDetails: 'Название и организация',
+    criticalHint: 'Автообновление этого устройства требует отдельного разрешения в политике обновлений.',
     title: 'Устройства',
     add: 'Добавить устройство',
     edit: 'Изменить устройство',
@@ -309,6 +311,19 @@ export default {
     detailAddNote: 'Устройство создаётся после подтверждения fingerprint.',
   },
   device: {
+    metricSource: 'Источник последнего замера: {source}',
+    snmpLast: 'Последний успешный опрос: {time}',
+    snmpKeep: 'Оставьте пустым для сохранения текущего',
+    snmpState: {
+      loading: 'Загрузка настроек SNMP…',
+      disabled: 'SNMP отключён. Метрики собираются по SSH.',
+      pending: 'Настройки сохранены. Ожидается опрос SNMP.',
+      polling: 'Опрос SNMP выполняется…',
+      ok: 'SNMP отвечает. Метрики получены.',
+      error: 'Не удалось получить метрики по SNMP. Проверьте UDP 161 и параметры доступа на роутере. Доступен опрос по SSH.',
+      unavailable: 'Не удалось загрузить состояние SNMP.',
+      paused: 'Опрос SNMP приостановлен. Проверьте мониторинг и состояние устройства.',
+    },
     tabs: {
       overview: 'Обзор',
       interfaces: 'Интерфейсы',
@@ -348,7 +363,7 @@ export default {
     refresh: 'Обновить сейчас',
     refreshing: 'Обновление запрошено',
     notFound: 'Устройство не найдено.',
-    overviewCharts: 'Последний час',
+    overviewCharts: 'Графики метрик',
     liveMetrics: 'Текущие метрики',
     cpuLoad: 'Загрузка CPU',
     ramUsage: 'Использование ОЗУ',
@@ -433,6 +448,7 @@ export default {
     note: 'Секреты и приватные ключи не запрашиваются и не отображаются.',
   },
   logs: {
+    description: 'Системный журнал RouterOS (/log), полученный по SSH.', timeColumn: 'Время', topicColumn: 'Тема', messageColumn: 'Сообщение',
     title: 'Системный лог',
     filter: 'Фильтр сообщений',
     topicFilter: 'Topic',
@@ -446,6 +462,8 @@ export default {
     sourceLive: 'live',
   },
   updates: {
+    smallFlash: 'Для резервного раздела недостаточно flash-памяти. Если RouterOS перестанет загружаться, для восстановления потребуется доступ к устройству через Etherboot / Netinstall.',
+    rollback: 'Откат RouterOS', rollbackQueued: 'Откат поставлен в очередь', rollbackConfirm: 'Перезагрузить устройство с подготовленного резервного раздела с RouterOS {version} и сохранённой на нём конфигурацией?',
     title: 'Обновления',
     checkAll: 'Проверить все устройства',
     checkingAll: 'Проверка…',
@@ -727,6 +745,7 @@ export default {
     telegram: {
       token: 'Токен бота',
       chatID: 'Chat ID',
+      proxyHint: 'HTTP/HTTPS (веб-прокси с CONNECT) или SOCKS5/SOCKS5H. MTProto-прокси требует отдельного транспорта Telegram.',
       proxy: 'URL прокси (необязательно)',
     },
     webhook: {

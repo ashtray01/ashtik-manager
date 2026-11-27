@@ -523,3 +523,50 @@ func TestLooksLikeError(t *testing.T) {
 		}
 	}
 }
+
+func TestHealthCommandScopedToVersion(t *testing.T) {
+	ctx := context.Background()
+	m := mock.HealthyDevice().SetError(CmdHealth, NewError(KindUnsupported, "exec", "bad command name health", nil))
+	client := NewClient(m)
+	first, err := client.System(ctx)
+	if err != nil || !first.HealthUnsupported {
+		t.Fatalf("first probe: %+v %v", first, err)
+	}
+	_, _ = client.SystemForVersion(ctx, first.Resource.Version)
+	_, _ = client.SystemForVersion(ctx, "7.1")
+	count := 0
+	for _, command := range m.Executed() {
+		if command == CmdHealth {
+			count++
+		}
+	}
+	if count != 2 {
+		t.Fatalf("got %d health probes, expected two", count)
+	}
+}
+
+func TestRollbackRequiresMatchingPreparedPartition(t *testing.T) {
+	const command = "/partitions print detail without-paging"
+	const activate = "/partitions activate [find where name=\"part1\"]"
+	m := mock.New().SetOutput(command, `0 AR name="part0" fallback-to=next version="RouterOS v7.20"
+1 name="part1" fallback-to=next version="RouterOS v7.19"`).SetOutput(activate, "")
+	c := NewClient(m)
+	if err := c.ActivateRollback(context.Background(), "7.18"); err == nil {
+		t.Fatal("accepted wrong version")
+	}
+	if err := c.ActivateRollback(context.Background(), "7.19"); err != nil {
+		t.Fatal(err)
+	}
+	commands := m.Executed()
+	if len(commands) != 3 || commands[2] != activate {
+		t.Fatalf("commands: %v", commands)
+	}
+}
+
+func TestUnnumberedLogMessageWithRouterError(t *testing.T) {
+	entries := ParseLogRecords(`time="2026-11-27 09:15:00" topics=system,error
+ message="(ssh-cmd:admin@192.0.2.1) bad command name health (line 1)"`, 1)
+	if len(entries) != 1 || entries[0].Time != "2026-11-27 09:15:00" || entries[0].Topics != "system,error" || !strings.HasPrefix(entries[0].Message, "(ssh-cmd:") {
+		t.Fatalf("entries: %+v", entries)
+	}
+}

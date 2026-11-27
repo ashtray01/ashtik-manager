@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -156,11 +157,25 @@ func (c *Client) RouterBoard(ctx context.Context) (*RouterBoardInfo, error) {
 
 // Health returns raw health readings. Unsupported health menus are ignored.
 func (c *Client) Health(ctx context.Context) map[string]string {
+	health, _ := c.ReadHealth(ctx)
+	return health
+}
+
+func (c *Client) ReadHealth(ctx context.Context) (map[string]string, bool) {
 	out, err := c.t.Exec(ctx, cmdHealth)
-	if err != nil {
-		return map[string]string{}
+	message := strings.ToLower(out)
+	if err != nil && IsKind(err, KindUnsupported) {
+		message += " " + strings.ToLower(err.Error())
 	}
-	return ParseHealth(out)
+	for _, reason := range []string{"bad command", "no such command", "unknown command", "invalid command"} {
+		if strings.Contains(message, reason) {
+			return nil, true
+		}
+	}
+	if err != nil {
+		return nil, false
+	}
+	return ParseHealth(out), false
 }
 
 // Packages returns installed packages.
@@ -191,6 +206,10 @@ func (c *Client) Packages(ctx context.Context) []Package {
 // Identity and resource are mandatory; the rest is best effort so a partial
 // menu (CHR, missing health sensors) does not fail the poll.
 func (c *Client) System(ctx context.Context) (SystemInfo, error) {
+	return c.SystemForVersion(ctx, "")
+}
+
+func (c *Client) SystemForVersion(ctx context.Context, unsupportedVersion string) (SystemInfo, error) {
 	var info SystemInfo
 
 	identity, err := c.Identity(ctx)
@@ -208,7 +227,10 @@ func (c *Client) System(ctx context.Context) (SystemInfo, error) {
 	if rb, err := c.RouterBoard(ctx); err == nil {
 		info.RouterBOOT = rb
 	}
-	info.Health = c.Health(ctx)
+	info.HealthUnsupported = unsupportedVersion != "" && unsupportedVersion == res.Version
+	if !info.HealthUnsupported {
+		info.Health, info.HealthUnsupported = c.ReadHealth(ctx)
+	}
 	info.Packages = c.Packages(ctx)
 	return info, nil
 }
@@ -691,6 +713,9 @@ func (c *Client) ProbeFeatures(ctx context.Context, info SystemInfo) Features {
 		Health:      len(info.Health) > 0,
 		CHR:         strings.Contains(strings.ToLower(info.Resource.BoardName), "chr"),
 	}
+	if info.HealthUnsupported {
+		f.HealthUnsupportedVersion = info.Resource.Version
+	}
 	if v, err := ParseVersion(info.Resource.Version); err == nil {
 		f.RouterOS7 = v.Major == 7
 	}
@@ -888,4 +913,47 @@ func HealthNumber(health map[string]string, keys ...string) *float64 {
 		}
 	}
 	return nil
+}
+
+// ActivateRollback selects the prepared fallback of the running partition.
+// Only select an unambiguous, installed copy of the requested RouterOS.
+func (c *Client) ActivateRollback(ctx context.Context, version string) error {
+	out, err := c.t.Exec(ctx, "/partitions print detail without-paging")
+	if err != nil {
+		return err
+	}
+	parts := ParseRecords(out)
+	var fallback string
+	for _, p := range parts {
+		if strings.Contains(p.Flags, "R") && strings.Contains(p.Flags, "A") {
+			fallback = Field(p.Fields, "fallback-to")
+		}
+	}
+	expected, err := ParseVersion(version)
+	if err != nil {
+		return err
+	}
+	for _, p := range parts {
+		if fallback == "" || fallback == "etherboot" || strings.ContainsAny(p.Flags, "AR") {
+			continue
+		}
+		name := Field(p.Fields, "name")
+		if name != fallback && !(fallback == "next" && len(parts) == 2) {
+			continue
+		}
+		fields := strings.Fields(strings.TrimPrefix(Field(p.Fields, "version"), "RouterOS "))
+		if len(fields) == 0 {
+			continue
+		}
+		found, e := ParseVersion(strings.TrimPrefix(fields[0], "v"))
+		if e != nil || found.Compare(expected) != 0 {
+			continue
+		}
+		if !regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`).MatchString(name) {
+			return fmt.Errorf("unsupported partition name")
+		}
+		_, err = c.t.Exec(ctx, "/partitions activate [find where name=\""+name+"\"]")
+		return err
+	}
+	return fmt.Errorf("no prepared fallback partition with RouterOS %s", version)
 }

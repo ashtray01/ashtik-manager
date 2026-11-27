@@ -185,6 +185,8 @@ func (s *Server) routes() chi.Router {
 		api.Post("/devices/{id}/check-updates", s.handleDeviceCheckUpdates)
 		api.Post("/devices/{id}/install-update", s.handleDeviceInstallUpdate)
 		api.Post("/devices/{id}/routerboot-upgrade", s.handleRouterbootUpgrade)
+		api.Get("/devices/{id}/snmp", s.handleSNMP)
+		api.Put("/devices/{id}/snmp", s.handleSNMP)
 		api.Post("/devices/{id}/reboot", s.handleDeviceReboot)
 		api.Post("/devices/{id}/backups", s.handleBackupCreate)
 		api.Get("/devices/{id}/interfaces", s.handleDeviceInterfaces)

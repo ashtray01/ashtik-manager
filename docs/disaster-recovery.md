@@ -154,3 +154,11 @@ fails — restore the pair from the same backup set.
 
 Every one of these needs a human decision, and the application is built to stop
 and ask rather than guess.
+
+## Восстановление RouterOS после обновления
+
+Safe Mode отменяет изменения конфигурации при разрыве сеанса. Установка пакетов требует перезагрузки, во время которой эта защита не действует. RouterBOOT — отдельный загрузчик со своей процедурой проверки. [Документация по консоли](https://help.mikrotik.com/docs/spaces/ROS/pages/8978498/Console) · [RouterBOOT](https://help.mikrotik.com/docs/spaces/ROS/pages/136839241/RouterBOOT)
+
+На совместимой модели администратор заранее готовит резервный загрузочный раздел с рабочей версией RouterOS, конфигурацией управления и ключом SSH. Проверьте его загрузку и доступность до обновления. При отказе загрузки переход выполняет сам RouterBOARD согласно fallback-to. Если новая ОС загрузилась и доступна по SSH, в разделе «Обновления» можно подтвердить откат. Панель сверяет историю обновления, текущую версию и версию подготовленного раздела, затем активирует его и проверяет версию после перезагрузки. При fallback-to=next панель поддерживает однозначный случай с двумя разделами. [Разделы RouterOS](https://help.mikrotik.com/docs/spaces/ROS/pages/328103/Partitions)
+
+RB952Ui-5ac2nD имеет 16 МБ flash. При повреждении единственной установки потребуется отдельный путь восстановления через Etherboot и Netinstall в локальном Ethernet-сегменте, затем восстановление конфигурации из предобновительной копии. При сохранённом административном доступе возможен ручной downgrade с подходящими NPK для архитектуры и версии устройства. [Характеристики RB952Ui-5ac2nD](https://mikrotik.com/product/RB952Ui-5ac2nD) · [Netinstall](https://help.mikrotik.com/docs/spaces/ROS/pages/24805390/Netinstall) · [Downgrade](https://help.mikrotik.com/docs/spaces/RKB/pages/328316/Downgrading%20RouterOS)

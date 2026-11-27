@@ -252,8 +252,28 @@ function invalid(field: keyof typeof fieldValid.value): boolean {
   return showErrors.value && !fieldValid.value[field]
 }
 
+const draftKey = 'ashtik.new-device.v1'
+function readDraft(): FormState {
+  const defaults = emptyForm()
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey) || '{}')
+    for (const [key, initial] of Object.entries(defaults)) {
+      const value = saved[key]
+      if (key === 'password') continue
+      const valid = Array.isArray(initial) ? Array.isArray(value) && value.every(Number.isInteger)
+        : initial === null ? Number.isInteger(value) : typeof initial === typeof value
+      if (valid) Object.assign(defaults, { [key]: value })
+    }
+  } catch { /* Browser storage may be unavailable. */ }
+  return defaults
+}
+watch(form, () => {
+  if (props.device || !props.modelValue) return
+  try { localStorage.setItem(draftKey, JSON.stringify({ ...form, password: undefined })) } catch { /* Storage unavailable. */ }
+})
+
 function resetState() {
-  Object.assign(form, props.device ? fromDevice(props.device) : emptyForm())
+  Object.assign(form, props.device ? fromDevice(props.device) : readDraft())
   error.value = ''
   preview.value = null
   approved.value = false
@@ -265,7 +285,7 @@ function resetState() {
 }
 
 watch(
-  () => [props.modelValue, props.device] as const,
+  () => [props.modelValue, props.device?.id] as const,
   ([open]) => {
     if (open) resetState()
   },
@@ -400,6 +420,9 @@ async function save() {
     const saved = editing.value && props.device
       ? await api<Device>(`/devices/${props.device.id}`, { method: 'PUT', body: payload })
       : await api<Device>('/devices', { method: 'POST', body: payload })
+    if (!editing.value) {
+      try { localStorage.removeItem(draftKey) } catch { /* Storage unavailable. */ }
+    }
     emit('saved', saved)
     emit('update:modelValue', false)
   } catch (err) {
@@ -426,20 +449,7 @@ async function save() {
     <form class="stack" @submit.prevent="save">
       <fieldset class="form-section">
         <div class="form-section-title">{{ t('devices.connection') }}</div>
-        <div class="form-grid two">
-          <div class="field">
-            <label class="label" for="df-name">{{ t('devices.fields.name') }}</label>
-            <input
-              id="df-name"
-              v-model="form.name"
-              class="input"
-              :class="{ 'is-invalid': invalid('name') }"
-              :aria-invalid="invalid('name')"
-              required
-              maxlength="100"
-            />
-            <span v-if="invalid('name')" class="field-error">{{ t('common.required') }}</span>
-          </div>
+        <div class="form-grid two connection-grid">
           <div class="field">
             <label class="label" for="df-host">{{ t('devices.fields.host') }}</label>
             <input
@@ -497,6 +507,24 @@ async function save() {
             <span v-if="invalid('password')" class="field-error">{{ t('common.required') }}</span>
             <span v-else class="hint">{{ editing ? t('devices.passwordKeep') : t('devices.passwordNotSet') }}</span>
           </div>
+        </div>
+      </fieldset>
+      <fieldset class="form-section">
+        <div class="form-section-title">{{ t('devices.deviceDetails') }}</div>
+        <div class="form-grid two">
+          <div class="field">
+            <label class="label" for="df-name">{{ t('devices.fields.name') }}</label>
+            <input
+              id="df-name"
+              v-model="form.name"
+              class="input"
+              :class="{ 'is-invalid': invalid('name') }"
+              :aria-invalid="invalid('name')"
+              required
+              maxlength="100"
+            />
+            <span v-if="invalid('name')" class="field-error">{{ t('common.required') }}</span>
+          </div>
           <div class="field">
             <label class="label" for="df-group">{{ t('devices.fields.group') }}</label>
             <div class="row" style="gap: 6px">
@@ -532,9 +560,9 @@ async function save() {
               </button>
             </div>
           </div>
-          <div class="field" style="grid-column: 1 / -1">
-            <span class="label">{{ t('devices.fields.description') }}</span>
-            <input v-model="form.description" class="input" maxlength="500" />
+          <div class="field">
+            <label class="label" for="df-description">{{ t('devices.fields.description') }}</label>
+            <input id="df-description" v-model="form.description" class="input" maxlength="500" />
           </div>
           <div class="field" style="grid-column: 1 / -1">
             <span class="label">{{ t('devices.fields.tags') }}</span>
@@ -715,7 +743,7 @@ async function save() {
             </div>
           </div>
           <label class="check"><input v-model="form.auto_update" type="checkbox" /><span>{{ t('devices.autoUpdate') }}</span></label>
-          <label class="check"><input v-model="form.critical" type="checkbox" /><span>{{ t('devices.critical') }}</span></label>
+          <label class="check" :title="t('devices.criticalHint')"><input v-model="form.critical" type="checkbox" /><span>{{ t('devices.critical') }}</span></label>
           <label class="check" :class="{ dim: !form.critical }">
             <input v-model="form.allow_critical_auto" type="checkbox" :disabled="!form.critical" />
             <span>{{ t('devices.allowCriticalAuto') }}</span>
@@ -751,3 +779,13 @@ async function save() {
     </template>
   </BaseModal>
 </template>
+
+<style scoped>
+.checks-grid { display: flex; flex-wrap: wrap; gap: .45rem .9rem; }
+.form-section { padding: 12px; }
+.form-grid { gap: 8px 12px; }
+@media (min-width: 720px) {
+  .form-grid.two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .form-grid.connection-grid { grid-template-columns: minmax(0, 2fr) minmax(75px, .65fr) repeat(2, minmax(0, 1.3fr)); }
+}
+</style>

@@ -110,6 +110,7 @@ export interface DeviceInfo {
 }
 
 export interface Snapshot {
+  source?: string
   device_id?: string
   ts: number
   cpu_load?: number | null
@@ -165,6 +166,8 @@ export interface Interface {
 }
 
 export interface MetricPoint {
+  offline?: boolean
+  empty_bucket?: boolean
   ts: number
   cpu_load?: number | null
   ram_used?: number | null

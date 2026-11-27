@@ -254,6 +254,12 @@ func (s *Service) TestChannel(ctx context.Context, id string, kind string, confi
 func maskConfig(cfg map[string]any) map[string]any {
 	out := map[string]any{}
 	for k, v := range cfg {
+		if k == "proxy_url" {
+			if u, err := url.Parse(cfgString(cfg, k)); err == nil && u.User != nil {
+				out["proxy_url_set"] = true
+				continue
+			}
+		}
 		if sensitiveKey(k) {
 			str, _ := v.(string)
 			out[k+"_set"] = str != "" || v != nil
@@ -387,8 +393,8 @@ func validateChannel(kind string, cfg map[string]any) (map[string]any, error) {
 		}
 		if proxy := cfgString(out, "proxy_url"); proxy != "" {
 			u, err := url.Parse(proxy)
-			if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-				return nil, fmt.Errorf("proxy URL must be http or https")
+			if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5" && u.Scheme != "socks5h") {
+				return nil, fmt.Errorf("proxy URL must use http, https, socks5 or socks5h")
 			}
 		}
 	case KindWebhook:

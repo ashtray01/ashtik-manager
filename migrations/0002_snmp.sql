@@ -1,0 +1,7 @@
+CREATE TABLE device_snmp (
+ device_id TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+ version TEXT NOT NULL,
+ config_enc BLOB NOT NULL
+);
+
+ALTER TABLE device_metrics ADD COLUMN offline INTEGER NOT NULL DEFAULT 0;

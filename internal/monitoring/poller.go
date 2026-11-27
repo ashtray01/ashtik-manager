@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/ashtik/ashtik-manager/internal/crypto"
 	"log/slog"
 	"math/rand/v2"
 	"net"
@@ -25,6 +26,7 @@ type Notifier interface {
 
 // Deps are poller dependencies.
 type Deps struct {
+	Keyring  *crypto.Keyring
 	Devices  *devices.Service
 	Settings *settings.Service
 	Store    *Store
@@ -37,12 +39,17 @@ type Deps struct {
 }
 
 type deviceSchedule struct {
-	initialized bool
-	nextFull    time.Time
-	nextCheck   time.Time
-	lastIface   time.Time
-	lastInfo    time.Time
-	lastLog     time.Time
+	initialized     bool
+	nextFull        time.Time
+	nextCheck       time.Time
+	snmpState       string
+	snmpLastSuccess time.Time
+	lastSNMP        time.Time
+	nextSNMP        time.Time
+	activeUntil     time.Time
+	lastIface       time.Time
+	lastInfo        time.Time
+	lastLog         time.Time
 }
 
 // Poller runs availability checks and metric polls on a bounded worker pool.
@@ -117,6 +124,10 @@ func (p *Poller) Logs(deviceID string, limit int) []routeros.LogEntry {
 // Forget removes cached state for a deleted device.
 func (p *Poller) Forget(deviceID string) {
 	p.traffic.Forget(deviceID)
+	p.traffic.Forget("snmp:" + deviceID)
+	p.schedMu.Lock()
+	delete(p.sched, deviceID)
+	p.schedMu.Unlock()
 	p.deps.Logs.Clear(deviceID)
 	p.deps.Cache.Delete(deviceID)
 }
@@ -163,6 +174,7 @@ func (p *Poller) schedule(ctx context.Context, d devices.Device, now time.Time) 
 
 	s := p.scheduleFor(d.ID)
 	s.init(p, d, now)
+	p.scheduleSNMP(ctx, d, now)
 
 	p.schedMu.Lock()
 	nextFull := s.nextFull
@@ -241,6 +253,17 @@ func (p *Poller) scheduleFor(id string) *deviceSchedule {
 		p.sched[id] = s
 	}
 	return s
+}
+
+func (p *Poller) View(id string) {
+	s := p.scheduleFor(id)
+	p.schedMu.Lock()
+	defer p.schedMu.Unlock()
+	now := time.Now()
+	if now.After(s.activeUntil) {
+		s.nextFull = now
+	}
+	s.activeUntil = now.Add(65 * time.Second)
 }
 
 func (p *Poller) setNextFull(id string, t time.Time) {
@@ -386,7 +409,7 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 	var sys routeros.SystemInfo
 	var resource routeros.ResourceInfo
 	if infoDue {
-		sys, err = client.System(ctx)
+		sys, err = client.SystemForVersion(ctx, stored.Features.HealthUnsupportedVersion)
 		if err != nil {
 			return p.handleFailure(ctx, d, err)
 		}
@@ -436,11 +459,19 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 
 	// Health (temperature/voltage) is cheap and may change between static polls.
 	var health map[string]string
-	if stored.Features.Health || len(stored.Health) > 0 || infoDue {
+	if infoDue || (stored.Features.HealthUnsupportedVersion != resource.Version && (stored.Features.Health || len(stored.Health) > 0)) {
 		if infoDue {
 			health = sys.Health
 		} else {
-			health = client.Health(ctx)
+			var unsupported bool
+			health, unsupported = client.ReadHealth(ctx)
+			if unsupported {
+				_, err := p.deps.Store.db.ExecContext(ctx, "UPDATE device_info SET health='{}', temperature=NULL, voltage=NULL, features=json_set(features,'$.health_unsupported_version',?) WHERE device_id=?", resource.Version, d.ID)
+				if err != nil {
+					p.deps.Logger.Warn("store health capability", "device", d.ID, "error", err)
+				}
+				stored.Health = nil
+			}
 		}
 	}
 
@@ -496,8 +527,6 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 	var temperature *float64
 	if v := routeros.HealthNumber(health, "temperature", "cpu-temperature", "board-temperature"); v != nil {
 		temperature = v
-	} else {
-		temperature = routeros.HealthNumber(stored.Health, "temperature", "cpu-temperature", "board-temperature")
 	}
 
 	var rxBps, txBps, rxPps, txPps *float64
@@ -533,7 +562,7 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 		p.deps.Logger.Warn("store device metrics", "device", d.ID, "error", err)
 	}
 	snapshot := Snapshot{
-		DeviceID: d.ID, TS: sample.TS, CPULoad: cpu,
+		Source: "SSH", DeviceID: d.ID, TS: sample.TS, CPULoad: cpu,
 		RAMUsed: ramUsed, RAMTotal: ramTotal, DiskUsed: diskUsed, DiskTotal: diskTotal,
 		Temperature: temperature, Uptime: uptime, PingRTT: pingRTT, PingLoss: pingLoss,
 		RxBps: rxBps, TxBps: txBps, RxPps: rxPps, TxPps: txPps,
@@ -619,6 +648,14 @@ func (p *Poller) handleFailure(ctx context.Context, d devices.Device, err error)
 
 func (p *Poller) rescheduleAfterPoll(d devices.Device, err error) {
 	interval := time.Duration(d.PollInterval) * time.Second
+	s := p.scheduleFor(d.ID)
+	p.schedMu.Lock()
+	active := time.Now().Before(s.activeUntil)
+	snmpPrimary := time.Since(s.lastSNMP) < 90*time.Second
+	p.schedMu.Unlock()
+	if (!active || snmpPrimary) && interval < 30*time.Minute {
+		interval = 30 * time.Minute
+	}
 	if interval <= 0 {
 		interval = 30 * time.Second
 	}
@@ -706,6 +743,9 @@ func (p *Poller) transition(ctx context.Context, d devices.Device, status, detai
 	if err := p.deps.Devices.SetStatus(ctx, d.ID, status, detail); err != nil {
 		p.deps.Logger.Warn("set device status", "device", d.ID, "error", err)
 		return
+	}
+	if status == devices.StatusOffline && d.Status != status {
+		_, _ = p.deps.Store.db.ExecContext(ctx, "INSERT INTO device_metrics(device_id,ts,offline) VALUES(?,?,1)", d.ID, time.Now().Unix())
 	}
 	p.notify(ctx, d, d.Status, status, detail)
 }

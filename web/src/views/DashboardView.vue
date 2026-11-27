@@ -6,16 +6,14 @@ import {
   Plus,
   RefreshCw,
   MoreVertical,
-  ExternalLink,
   Activity,
   Clock,
   Database,
   ListChecks,
   Bell,
-  TriangleAlert,
 } from '@lucide/vue'
+import ActionMenu from '@/components/ActionMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import BaseModal from '@/components/BaseModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { api } from '@/lib/api'
 import { realtime } from '@/lib/ws'
@@ -52,10 +50,6 @@ try {
 watch(columns, (value) => localStorage.setItem(COLUMNS_KEY, JSON.stringify(value)), { deep: true })
 const columnsOpen = ref(false)
 
-const actionDevice = ref<DeviceRow | null>(null)
-const rebootDevice = ref<DeviceRow | null>(null)
-const rebootText = ref('')
-const rebootBusy = ref(false)
 const deleteDevice = ref<DeviceRow | null>(null)
 const deleteBusy = ref(false)
 
@@ -150,67 +144,6 @@ onBeforeUnmount(() => {
 
 function openDevice(device: DeviceRow) {
   void router.push({ name: 'device', params: { id: device.id } })
-}
-
-function openActions(device: DeviceRow) {
-  actionDevice.value = device
-}
-
-async function runAction(path: string, messageKey: string) {
-  const device = actionDevice.value
-  if (!device) return
-  try {
-    await api(path, { method: 'POST' })
-    actionDevice.value = null
-    toasts.success(t(messageKey))
-    scheduleReload()
-  } catch (err) {
-    toasts.push('error', errorMessage(err))
-  }
-}
-
-async function createBackup() {
-  if (!actionDevice.value) return
-  await runAction(`/devices/${actionDevice.value.id}/backups`, 'backups.createQueued')
-}
-
-async function checkUpdates() {
-  if (!actionDevice.value) return
-  await runAction(`/devices/${actionDevice.value.id}/check-updates`, 'updates.checkSuccess')
-}
-
-async function refreshDevice() {
-  if (!actionDevice.value) return
-  await runAction(`/devices/${actionDevice.value.id}/refresh`, 'device.refreshing')
-}
-
-function askReboot() {
-  rebootDevice.value = actionDevice.value
-  rebootText.value = ''
-  actionDevice.value = null
-}
-
-async function confirmReboot() {
-  if (!rebootDevice.value || rebootText.value.trim() !== 'REBOOT') return
-  rebootBusy.value = true
-  try {
-    await api(`/devices/${rebootDevice.value.id}/reboot`, {
-      method: 'POST',
-      body: { confirm: 'REBOOT' },
-    })
-    toasts.success(t('dashboard.rebootDevice'))
-    rebootDevice.value = null
-    scheduleReload()
-  } catch (err) {
-    toasts.push('error', errorMessage(err))
-  } finally {
-    rebootBusy.value = false
-  }
-}
-
-function askDelete() {
-  deleteDevice.value = actionDevice.value
-  actionDevice.value = null
 }
 
 async function confirmDelete() {
@@ -373,9 +306,11 @@ function openEvent(deviceID?: string) {
               <td v-if="columns.uptime" class="mono">{{ formatUptime(device.info?.uptime_seconds) }}</td>
               <td v-if="columns.seen" class="dim small">{{ device.last_seen_at ? formatRelative(device.last_seen_at) : t('common.never') }}</td>
               <td class="actions-cell">
-                <button class="icon-btn" :title="t('common.actions')" @click="openActions(device)">
-                  <MoreVertical :size="15" />
-                </button>
+                <ActionMenu>
+                <button class="btn" @click="openDevice(device)">{{ t('dashboard.openDevice') }}</button>
+                <button class="btn" @click="router.push({ name: 'device', params: { id: device.id }, query: { edit: '1' } })">{{ t('common.edit') }}</button>
+                <button class="btn btn-danger" @click="deleteDevice = device">{{ t('common.delete') }}</button>
+              </ActionMenu>
               </td>
             </tr>
           </tbody>
@@ -477,41 +412,6 @@ function openEvent(deviceID?: string) {
       </div>
     </div>
   </section>
-
-  <BaseModal :model-value="Boolean(actionDevice)" :title="actionDevice?.name || ''" width="narrow" @update:model-value="actionDevice = null">
-    <div class="stack" v-if="actionDevice">
-      <button class="btn btn-block" type="button" @click="openDevice(actionDevice)">
-        <ExternalLink :size="15" /> {{ t('dashboard.openDevice') }}
-      </button>
-      <button class="btn btn-block" type="button" @click="refreshDevice">
-        <RefreshCw :size="15" /> {{ t('dashboard.refreshDevice') }}
-      </button>
-      <button class="btn btn-block" type="button" @click="checkUpdates">
-        <RefreshCw :size="15" /> {{ t('dashboard.checkUpdates') }}
-      </button>
-      <button class="btn btn-block" type="button" @click="createBackup">
-        <Database :size="15" /> {{ t('dashboard.createBackup') }}
-      </button>
-      <button class="btn btn-block" type="button" @click="askReboot">
-        <Activity :size="15" /> {{ t('dashboard.rebootDevice') }}
-      </button>
-      <button class="btn btn-danger btn-block" type="button" @click="askDelete">
-        <TriangleAlert :size="15" /> {{ t('dashboard.deleteDevice') }}
-      </button>
-    </div>
-  </BaseModal>
-
-  <BaseModal :model-value="Boolean(rebootDevice)" :title="t('dashboard.rebootDevice')" width="narrow" @update:model-value="rebootDevice = null">
-    <p>{{ t('devices.rebootConfirm', { name: rebootDevice?.name || '' }) }}</p>
-    <label class="label" for="reboot-confirm">{{ t('devices.rebootConfirmText') }}</label>
-    <input id="reboot-confirm" v-model="rebootText" class="input mono" autocomplete="off" />
-    <template #footer>
-      <button class="btn" type="button" @click="rebootDevice = null">{{ t('common.cancel') }}</button>
-      <button class="btn btn-danger" type="button" :disabled="rebootBusy || rebootText.trim() !== 'REBOOT'" @click="confirmReboot">
-        <span v-if="rebootBusy" class="spinner" /> {{ t('common.confirm') }}
-      </button>
-    </template>
-  </BaseModal>
 
   <ConfirmDialog
     :model-value="Boolean(deleteDevice)"

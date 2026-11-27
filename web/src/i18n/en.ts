@@ -175,6 +175,8 @@ export default {
     refreshDevice: 'Refresh',
   },
   devices: {
+    deviceDetails: 'Name and organization',
+    criticalHint: 'Automatic updates require explicit permission for this device in the update policy.',
     title: 'Devices',
     add: 'Add device',
     edit: 'Edit device',
@@ -309,6 +311,19 @@ export default {
     detailAddNote: 'The device is created after the fingerprint is approved.',
   },
   device: {
+    metricSource: 'Latest sample source: {source}',
+    snmpLast: 'Last successful poll: {time}',
+    snmpKeep: 'Leave blank to keep the current value',
+    snmpState: {
+      loading: 'Loading SNMP settings…',
+      disabled: 'SNMP disabled. Metrics are collected over SSH.',
+      pending: 'Settings saved. Waiting for an SNMP poll.',
+      polling: 'Polling over SNMP…',
+      ok: 'SNMP responded and metrics were collected.',
+      error: 'SNMP poll failed. Check UDP 161 and the router credentials. SSH polling is available.',
+      unavailable: 'Could not load SNMP status.',
+      paused: 'SNMP polling paused. Check monitoring and device status.',
+    },
     tabs: {
       overview: 'Overview',
       interfaces: 'Interfaces',
@@ -348,7 +363,7 @@ export default {
     refresh: 'Refresh now',
     refreshing: 'Refresh requested',
     notFound: 'Device not found.',
-    overviewCharts: 'Last hour',
+    overviewCharts: 'Metric history',
     liveMetrics: 'Live metrics',
     cpuLoad: 'CPU load',
     ramUsage: 'RAM usage',
@@ -433,6 +448,7 @@ export default {
     note: 'Secrets and private keys are never requested or displayed.',
   },
   logs: {
+    description: 'RouterOS system log (/log), collected over SSH.', timeColumn: 'Time', topicColumn: 'Topic', messageColumn: 'Message',
     title: 'System log',
     filter: 'Filter messages',
     topicFilter: 'Topic',
@@ -446,6 +462,8 @@ export default {
     sourceLive: 'live',
   },
   updates: {
+    smallFlash: 'Flash storage is too small for a fallback partition. Recovery from a boot failure requires access to the device for Etherboot / Netinstall.',
+    rollback: 'Rollback', rollbackQueued: 'Rollback queued', rollbackConfirm: 'Reboot into the prepared fallback partition with RouterOS {version} and its saved configuration?',
     title: 'Updates',
     checkAll: 'Check all devices',
     checkingAll: 'Checking…',
@@ -727,6 +745,7 @@ export default {
     telegram: {
       token: 'Bot token',
       chatID: 'Chat ID',
+      proxyHint: 'HTTP/HTTPS (web proxy with CONNECT) or SOCKS5/SOCKS5H. MTProto proxies require a separate Telegram transport.',
       proxy: 'Proxy URL (optional)',
     },
     webhook: {

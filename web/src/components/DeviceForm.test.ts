@@ -81,3 +81,15 @@ describe('DeviceForm', () => {
     expect(wrapper.text()).toContain(i18n.global.t('devices.saveUnverifiedHint'))
   })
 })
+
+it('restores the new device draft after remounting without restoring the password', async () => {
+  localStorage.clear()
+  const form = mountForm()
+  await form.get('#df-name').setValue('remote-branch')
+  await form.get('#df-pass').setValue('secret-example')
+  form.unmount()
+  const restored = mountForm()
+  expect((restored.get('#df-name').element as HTMLInputElement).value).toBe('remote-branch')
+  expect((restored.get('#df-pass').element as HTMLInputElement).value).toBe('')
+  expect(localStorage.getItem('ashtik.new-device.v1')).not.toContain('secret-example')
+})

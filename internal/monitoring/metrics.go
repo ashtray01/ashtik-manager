@@ -44,6 +44,8 @@ type InterfaceSample struct {
 
 // Point is a downsampled device metric point.
 type Point struct {
+	Offline     bool     `json:"offline,omitempty"`
+	EmptyBucket bool     `json:"empty_bucket,omitempty"`
 	TS          int64    `json:"ts"`
 	CPULoad     *float64 `json:"cpu_load"`
 	RAMUsed     *int64   `json:"ram_used"`
@@ -158,7 +160,7 @@ func (s *Store) Query(ctx context.Context, deviceID string, from, to time.Time, 
 	}
 
 	rows, err := s.db.QueryContext(ctx, `SELECT (ts / ?) * ? AS bucket,
-		AVG(cpu_load), AVG(ram_used), MAX(ram_total), AVG(disk_used), MAX(disk_total),
+		MAX(offline), AVG(cpu_load), AVG(ram_used), MAX(ram_total), AVG(disk_used), MAX(disk_total),
 		AVG(temperature), MAX(uptime), AVG(ping_rtt), AVG(ping_loss),
 		AVG(rx_bps), AVG(tx_bps), AVG(rx_pps), AVG(tx_pps)
 		FROM device_metrics WHERE device_id = ? AND ts >= ? AND ts <= ?
@@ -171,13 +173,14 @@ func (s *Store) Query(ctx context.Context, deviceID string, from, to time.Time, 
 		var bucket int64
 		var cpu, diskUsed, temp, rtt, loss, rxBps, txBps, rxPps, txPps sql.NullFloat64
 		var ramUsed, ramTotal, diskTotal, uptime sql.NullFloat64
-		if err := rows.Scan(&bucket, &cpu, &ramUsed, &ramTotal, &diskUsed, &diskTotal,
+		var offline bool
+		if err := rows.Scan(&bucket, &offline, &cpu, &ramUsed, &ramTotal, &diskUsed, &diskTotal,
 			&temp, &uptime, &rtt, &loss, &rxBps, &txBps, &rxPps, &txPps); err != nil {
 			rows.Close()
 			return series, err
 		}
 		byBucket[bucket] = Point{
-			TS:          bucket,
+			TS: bucket, Offline: offline,
 			CPULoad:     fptr(cpu),
 			RAMUsed:     fptrToIntPtr(ramUsed),
 			RAMTotal:    fptrToIntPtr(ramTotal),
@@ -203,7 +206,7 @@ func (s *Store) Query(ctx context.Context, deviceID string, from, to time.Time, 
 		if p, ok := byBucket[ts]; ok {
 			series.Points = append(series.Points, p)
 		} else {
-			series.Points = append(series.Points, Point{TS: ts})
+			series.Points = append(series.Points, Point{TS: ts, EmptyBucket: true})
 		}
 	}
 

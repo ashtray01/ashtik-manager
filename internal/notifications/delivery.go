@@ -299,7 +299,7 @@ func (s *Service) sendTelegram(ctx context.Context, cfg map[string]any, n Notifi
 	client := &http.Client{Transport: transport, Timeout: 15 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("telegram connection failed")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

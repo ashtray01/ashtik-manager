@@ -12,11 +12,12 @@ package routeros
 
 // SystemInfo is the static description of a device.
 type SystemInfo struct {
-	Identity   string            `json:"identity"`
-	Resource   ResourceInfo      `json:"resource"`
-	RouterBOOT *RouterBoardInfo  `json:"routerboard,omitempty"`
-	Health     map[string]string `json:"health"`
-	Packages   []Package         `json:"packages"`
+	HealthUnsupported bool              `json:"-"`
+	Identity          string            `json:"identity"`
+	Resource          ResourceInfo      `json:"resource"`
+	RouterBOOT        *RouterBoardInfo  `json:"routerboard,omitempty"`
+	Health            map[string]string `json:"health"`
+	Packages          []Package         `json:"packages"`
 }
 
 // ResourceInfo mirrors /system resource print.
@@ -163,12 +164,13 @@ type LogEntry struct {
 
 // Features describes capabilities probed on the device.
 type Features struct {
-	RouterBoard bool `json:"routerboard"`
-	Health      bool `json:"health"`
-	WireGuard   bool `json:"wireguard"`
-	IPsec       bool `json:"ipsec"`
-	DHCP        bool `json:"dhcp"`
-	PPP         bool `json:"ppp"`
-	CHR         bool `json:"chr"`
-	RouterOS7   bool `json:"routeros7"`
+	HealthUnsupportedVersion string `json:"health_unsupported_version,omitempty"`
+	RouterBoard              bool   `json:"routerboard"`
+	Health                   bool   `json:"health"`
+	WireGuard                bool   `json:"wireguard"`
+	IPsec                    bool   `json:"ipsec"`
+	DHCP                     bool   `json:"dhcp"`
+	PPP                      bool   `json:"ppp"`
+	CHR                      bool   `json:"chr"`
+	RouterOS7                bool   `json:"routeros7"`
 }

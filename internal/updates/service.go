@@ -329,6 +329,18 @@ func (s *Service) RouterbootNow(ctx context.Context, deviceID, actor, ip string)
 
 // RebootNow enqueues a device reboot job.
 func (s *Service) RebootNow(ctx context.Context, deviceID, actor, ip string) (jobs.Job, error) {
+	return s.queueReboot(ctx, deviceID, actor, ip, "", "")
+}
+
+func (s *Service) RollbackNow(ctx context.Context, deviceID, actor, ip, target string) (jobs.Job, error) {
+	var previous, current string
+	err := s.db.QueryRowContext(ctx, "SELECT from_version,to_version FROM update_history WHERE device_id=? AND kind='routeros' ORDER BY id DESC LIMIT 1", deviceID).Scan(&previous, &current)
+	if err != nil || previous == "" || previous != target {
+		return jobs.Job{}, fmt.Errorf("previous installation does not match the requested version")
+	}
+	return s.queueReboot(ctx, deviceID, actor, ip, previous, current)
+}
+func (s *Service) queueReboot(ctx context.Context, deviceID, actor, ip, rollback, current string) (jobs.Job, error) {
 	d, err := s.devices.Get(ctx, deviceID)
 	if err != nil {
 		return jobs.Job{}, err
@@ -338,7 +350,7 @@ func (s *Service) RebootNow(ctx context.Context, deviceID, actor, ip string) (jo
 	}
 	job, err := s.jobs.Enqueue(ctx, jobs.NewJob{
 		Type: jobs.TypeReboot, DeviceID: deviceID, Initiator: actor,
-		Priority: d.Priority, Payload: map[string]any{"actor": actor, "confirm": "REBOOT"},
+		Priority: d.Priority, Payload: map[string]any{"actor": actor, "confirm": "REBOOT", "rollback": rollback, "current": current},
 	})
 	if err != nil {
 		return jobs.Job{}, err

@@ -22,15 +22,16 @@ type Point = [number, number | null]
 type NumericKey = 'cpu_load' | 'ping_rtt' | 'ping_loss'
 
 function mapPoints(points: MetricPoint[], key: NumericKey): Point[] {
-  return points.map((p) => [Number(p.ts) * 1000, p[key] === null || p[key] === undefined ? null : Number(p[key])])
+  return points.filter(p => p.offline || p[key] != null).map((p) => [Number(p.ts) * 1000, p.offline || p[key] === null || p[key] === undefined ? null : Number(p[key])])
 }
 
-const cpuPoints = computed(() => mapPoints(series.value?.points ?? [], 'cpu_load'))
-const pingPoints = computed(() => mapPoints(series.value?.points ?? [], 'ping_rtt'))
-const lossPoints = computed(() => mapPoints(series.value?.points ?? [], 'ping_loss'))
+const samples = computed(() => (series.value?.points ?? []).filter(p => !p.empty_bucket))
+const cpuPoints = computed(() => mapPoints(samples.value, 'cpu_load'))
+const pingPoints = computed(() => mapPoints(samples.value, 'ping_rtt'))
+const lossPoints = computed(() => mapPoints(samples.value, 'ping_loss'))
 const ramPoints = computed<Point[]>(() =>
-  (series.value?.points ?? []).map((p) => {
-    const r = ratio(p.ram_used, p.ram_total)
+  samples.value.filter(p => p.offline || p.ram_used != null).map((p) => {
+    const r = p.offline ? null : ratio(p.ram_used, p.ram_total)
     return [p.ts * 1000, r === null ? null : r]
   }),
 )
@@ -67,8 +68,10 @@ const trafficSeries = computed(() => [
 const ramLive = computed(() => ratio(props.metrics?.ram_used, props.metrics?.ram_total))
 const diskLive = computed(() => ratio(props.metrics?.disk_used, props.metrics?.disk_total))
 
+let requestID = 0
 async function load(silent = false) {
   if (silent && loading.value) return
+  const id = ++requestID
   if (!silent) loading.value = true
   try {
     // The endpoint returns the series together with the interfaces that have
@@ -76,12 +79,13 @@ async function load(silent = false) {
     const data = await api<{ series: MetricSeries; available_interfaces: string[] }>(
       `/devices/${props.deviceID}/metrics?range=${range.value}`,
     )
+    if (id !== requestID) return
     series.value = data.series ?? null
     error.value = ''
   } catch (err) {
-    if (!silent) error.value = errorMessage(err)
+    if (!silent && id === requestID) error.value = errorMessage(err)
   } finally {
-    if (!silent) loading.value = false
+    if (!silent && id === requestID) loading.value = false
   }
 }
 
@@ -109,6 +113,7 @@ function meterClass(value: number | null): string {
 
 <template>
   <div class="stack">
+    <span v-if="metrics?.source" class="badge" style="justify-self:start">{{ t('device.metricSource', { source: metrics.source }) }}</span>
     <div class="live-grid">
       <div class="stat">
         <div class="metric-label">{{ t('device.cpuLoad') }}</div>
@@ -171,7 +176,7 @@ function meterClass(value: number | null): string {
     </div>
 
     <div v-if="error" class="notice danger">{{ error }}</div>
-    <div v-if="!series?.points?.length && !loading" class="empty panel">{{ t('device.noMetrics') }}</div>
+    <div v-if="!samples.length && !loading" class="empty panel">{{ t('device.noMetrics') }}</div>
 
     <div v-else class="chart-grid">
       <section class="panel chart-card">
@@ -181,7 +186,7 @@ function meterClass(value: number | null): string {
         </div>
       </section>
       <section class="panel chart-card">
-        <div class="panel-head"><span class="panel-title">{{ t('device.ramUsage') }}</span><span class="spacer" /><span class="dim xs">{{ formatBytes(series?.points?.[(series?.points?.length ?? 0) - 1]?.ram_total) }}</span></div>
+        <div class="panel-head"><span class="panel-title">{{ t('device.ramUsage') }}</span><span class="spacer" /><span class="dim xs">{{ formatBytes(metrics?.ram_total ?? samples.at(-1)?.ram_total) }}</span></div>
         <div class="panel-body">
           <MetricChart :series="ramSeries" unit="percent" :y-max="100" :show-legend="false" />
         </div>

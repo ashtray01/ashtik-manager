@@ -516,8 +516,17 @@ func LooksLikeUnsupported(out string) bool {
 }
 
 // ParseLogRecords parses /log print detail with a table fallback.
+var logClock = regexp.MustCompile(`^\d{1,2}:\d{2}:\d{2}$`)
+
 func ParseLogRecords(out string, now int64) []LogEntry {
-	records := ParseRecords(out)
+	// Some releases omit row numbers in detail output.
+	lines := strings.Split(Sanitize(out), "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "time=") {
+			lines[i] = strconv.Itoa(i) + " " + strings.TrimSpace(line)
+		}
+	}
+	records := ParseRecords(strings.Join(lines, "\n"))
 	entries := make([]LogEntry, 0, len(records))
 	for _, r := range records {
 		if l, ok := logFromRecord(r, now); ok {
@@ -534,25 +543,24 @@ func ParseLogRecords(out string, now int64) []LogEntry {
 			continue
 		}
 		tokens := strings.Fields(line)
-		if len(tokens) < 4 {
+		if len(tokens) < 3 {
 			continue
 		}
-		start := 0
 		if _, err := strconv.Atoi(tokens[0]); err == nil {
-			start = 1
+			tokens = tokens[1:]
 		}
-		if len(tokens) < start+4 {
+		clock := 0
+		if !strings.Contains(tokens[0], ":") {
+			clock = 1
+		}
+		if len(tokens) < clock+3 || !logClock.MatchString(tokens[clock]) {
 			continue
 		}
-		timeStr := tokens[start] + " " + tokens[start+1]
-		if !strings.Contains(tokens[start], "/") && !strings.Contains(tokens[start], ":") {
-			continue
+		topic := clock + 1
+		if len(tokens) > topic+2 && strings.Contains(tokens[topic+1], ",") && !strings.Contains(tokens[topic], ",") {
+			topic++
 		}
-		level := tokens[start+2]
-		topics := tokens[start+3]
-		message := strings.Join(tokens[start+4:], " ")
-		entries = append(entries, LogEntry{Time: timeStr, Topics: topics, Message: message, Received: now})
-		_ = level
+		entries = append(entries, LogEntry{Time: strings.Join(tokens[:clock+1], " "), Topics: tokens[topic], Message: strings.Join(tokens[topic+1:], " "), Received: now})
 	}
 	return entries
 }

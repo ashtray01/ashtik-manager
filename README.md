@@ -1,7 +1,7 @@
 # AshTik Manager
 
 Self-hosted management for a fleet of MikroTik RouterOS 7 routers. AshTik talks
-to your devices over SSH only, keeps their credentials encrypted at rest, and
+to your devices over SSH and optionally SNMP, keeps credentials encrypted at rest, and
 gives one dense web interface for monitoring, configuration backups and
 controlled RouterOS updates.
 
@@ -26,9 +26,9 @@ and what still needs confirmation on physical devices.
   CPU architecture and load, RAM, storage, uptime, RouterOS and RouterBOOT
   versions, installed packages, health sensors (temperature, voltage, fans) when
   the hardware exposes them.
-- Metrics every 30 s by default: CPU, RAM, disk, per-interface traffic, packet
-  rates, interface errors, ping latency. History is kept for 30 days with
-  aggregation on read, gaps stay gaps.
+- Optional SNMP v1, v2c and v3 polling every minute. SSH polling defaults to
+  30 seconds while viewing a device without working SNMP and slows to roughly
+  30 minutes in the background. Metric history defaults to 30 days.
 - Optional ICMP reachability next to SSH, so a router that blocks ping is still
   reported online. Latency is measured from the host that runs AshTik: with ICMP
   echo, and when ICMP is unavailable in the container or echo requests are
@@ -87,8 +87,7 @@ and what still needs confirmation on physical devices.
 ## What it deliberately does not do
 
 No firewall or routing-rule editing, no web terminal, no arbitrary command
-execution, no network scanning, no multi-user RBAC, no Zabbix integration, no
-SNMP (an existing SNMP monitoring keeps working independently), no automatic
+execution, no network scanning, no multi-user RBAC, no Zabbix integration, no automatic
 downgrade, no Netinstall automation. See [ROADMAP.md](ROADMAP.md).
 
 ---
@@ -264,7 +263,7 @@ Details: [docs/upgrade.md](docs/upgrade.md).
 - [docs/http-risks.md](docs/http-risks.md) — running without TLS
 - [docs/routeros-notes.md](docs/routeros-notes.md) — verified commands and their limits
 - [docs/testing.md](docs/testing.md) — what is covered and what needs hardware
-- [docs/snmp-interfaces.md](docs/snmp-interfaces.md) — design: interface polling over SNMP, SSH fallback
+- [docs/snmp-interfaces.md](docs/snmp-interfaces.md) — SNMP versions, metrics and setup
 - [SECURITY.md](SECURITY.md) — threat model and reporting
 - [CONTRIBUTING.md](CONTRIBUTING.md) — workflow and conventions
 - [CHANGELOG.md](CHANGELOG.md)

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import {
   ArrowLeft,
   RefreshCw,
-  MoreVertical,
+  Router,
   Pencil,
   Database,
   Activity,
@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   TriangleAlert,
 } from '@lucide/vue'
+import ActionMenu from '@/components/ActionMenu.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import DeviceForm from '@/components/DeviceForm.vue'
 import BaseModal from '@/components/BaseModal.vue'
@@ -48,7 +49,7 @@ const error = ref('')
 const notFound = ref(false)
 const activeTab = ref<Tab>('overview')
 const refreshBusy = ref(false)
-const editOpen = ref(false)
+const editOpen = ref(route.query.edit === '1')
 const actionsOpen = ref(false)
 const rebootOpen = ref(false)
 const rebootText = ref('')
@@ -73,7 +74,7 @@ function selectTab(tab: Tab) {
 async function load(silent = false) {
   if (!silent) loading.value = true
   try {
-    detail.value = await api<DeviceDetail>(`/devices/${deviceID.value}`)
+    detail.value = await api<DeviceDetail>(`/devices/${deviceID.value}?view=1`)
     error.value = ''
     notFound.value = false
   } catch (err) {
@@ -177,8 +178,10 @@ async function onSaved() {
 }
 
 const unsubscribers: Array<() => void> = []
+let heartbeat: number | undefined
 let statusTimer: number | undefined
 onMounted(() => {
+  heartbeat = window.setInterval(() => { if (!document.hidden) void load(true) }, 30000)
   activeTab.value = tabFromQuery()
   void Promise.all([load(), loadMeta()])
   unsubscribers.push(
@@ -199,6 +202,7 @@ onMounted(() => {
   )
 })
 onBeforeUnmount(() => {
+  window.clearInterval(heartbeat)
   window.clearTimeout(statusTimer)
   for (const unsubscribe of unsubscribers) unsubscribe()
 })
@@ -254,9 +258,19 @@ const hostKeyBlocked = computed(
         <button class="btn" type="button" :disabled="refreshBusy" @click="refreshNow">
           <RefreshCw :size="15" :class="{ spin: refreshBusy }" /> {{ t('device.refresh') }}
         </button>
-        <button class="btn" type="button" @click="actionsOpen = true">
-          <MoreVertical :size="15" /> {{ t('common.actions') }}
+        <ActionMenu><button class="btn btn-block" type="button" @click="checkUpdates">
+          <RefreshCw :size="15" /> {{ t('updates.check') }}
         </button>
+        <button class="btn btn-block" type="button" @click="createBackup">
+          <Database :size="15" /> {{ t('backups.create') }}
+        </button>
+        <button class="btn btn-block" type="button" @click="askReboot">
+          <Activity :size="15" /> {{ t('dashboard.rebootDevice') }}
+        </button>
+        <button class="btn btn-block btn-danger" type="button" @click="askDelete">
+          <Trash2 :size="15" /> {{ t('common.delete') }}
+        </button>
+      </ActionMenu>
         <button class="btn btn-primary" type="button" @click="editOpen = true">
           <Pencil :size="15" /> {{ t('common.edit') }}
         </button>
@@ -314,22 +328,7 @@ const hostKeyBlocked = computed(
 
     <DeviceForm v-model="editOpen" :device="device" :groups="groups" :tags="tags" @saved="onSaved" @meta-changed="loadMeta" />
 
-    <BaseModal :model-value="actionsOpen" :title="device.name" width="narrow" @update:model-value="actionsOpen = false">
-      <div class="stack">
-        <button class="btn btn-block" type="button" @click="checkUpdates">
-          <RefreshCw :size="15" /> {{ t('updates.check') }}
-        </button>
-        <button class="btn btn-block" type="button" @click="createBackup">
-          <Database :size="15" /> {{ t('backups.create') }}
-        </button>
-        <button class="btn btn-block" type="button" @click="askReboot">
-          <Activity :size="15" /> {{ t('dashboard.rebootDevice') }}
-        </button>
-        <button class="btn btn-block btn-danger" type="button" @click="askDelete">
-          <Trash2 :size="15" /> {{ t('common.delete') }}
-        </button>
-      </div>
-    </BaseModal>
+
 
     <BaseModal :model-value="rebootOpen" :title="t('dashboard.rebootDevice')" width="narrow" @update:model-value="rebootOpen = false">
       <p>{{ t('devices.rebootConfirm', { name: device.name }) }}</p>

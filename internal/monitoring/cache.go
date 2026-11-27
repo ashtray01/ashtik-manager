@@ -7,6 +7,7 @@ import (
 // Snapshot is the latest known metrics of a device, kept in memory for the
 // dashboard and WebSocket clients.
 type Snapshot struct {
+	Source      string   `json:"source,omitempty"`
 	DeviceID    string   `json:"device_id"`
 	TS          int64    `json:"ts"`
 	CPULoad     *float64 `json:"cpu_load"`

@@ -106,6 +106,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 
 	app.notifications = notifications.New(db, keyring, st, app.hub, logger)
 	app.poller = monitoring.New(monitoring.Deps{
+		Keyring: keyring,
 		Devices: app.devices, Settings: st, Store: app.metrics, Cache: app.cache,
 		Logs: app.logCache, Pinger: app.pinger, Events: app.hub,
 		Notifier: app.notifications, Logger: logger,
@@ -263,7 +264,7 @@ func verifyMasterKey(ctx context.Context, db *database.DB, keyring *crypto.Keyri
 	if database.IsNoRows(err) {
 		var encrypted int
 		if qerr := db.QueryRowContext(ctx, `SELECT
-			(SELECT COUNT(*) FROM device_credentials) + (SELECT COUNT(*) FROM notification_channels) +
+			(SELECT COUNT(*) FROM device_snmp) + (SELECT COUNT(*) FROM device_credentials) + (SELECT COUNT(*) FROM notification_channels) +
 			(SELECT COUNT(*) FROM backups WHERE password_enc IS NOT NULL)`).Scan(&encrypted); qerr != nil {
 			return qerr
 		}

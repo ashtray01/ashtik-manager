@@ -58,7 +58,7 @@ LABEL org.opencontainers.image.title="AshTik Manager" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.source="https://github.com/ashtik/ashtik-manager"
 
-RUN apk add --no-cache ca-certificates \
+RUN apk add --no-cache net-snmp-tools ca-certificates \
  && addgroup -g 10001 -S ashtik \
  && adduser -u 10001 -S -D -H -G ashtik -s /sbin/nologin ashtik \
  && mkdir -p /data /backups /secrets \
