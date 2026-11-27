@@ -60,6 +60,10 @@ func ParseRecords(out string) []Record {
 		buf = nil
 	}
 
+	// RouterOS 7.24 includes a contents= field with the whole text of a file in
+	// /file print detail. Its lines are not fields of the record: parsing them
+	// would turn "set name=wAP-ax-4" from an exported .rsc into the file name.
+	inContents := false
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "Flags:") || strings.HasPrefix(trimmed, "Columns:") {
@@ -67,6 +71,7 @@ func ParseRecords(out string) []Record {
 		}
 		if m := recordStartRe.FindStringSubmatch(line); m != nil {
 			finalize()
+			inContents = false
 			idx, _ := strconv.Atoi(m[1])
 			cur = &Record{Index: idx, Fields: map[string]string{}, Raw: line}
 			rest := m[2]
@@ -90,8 +95,16 @@ func ParseRecords(out string) []Record {
 			continue
 		}
 		cur.Raw += "\n" + line
+		if inContents {
+			continue
+		}
 		if strings.HasPrefix(trimmed, ";;;") {
 			cur.Comment = strings.TrimSpace(strings.TrimPrefix(trimmed, ";;;"))
+			continue
+		}
+		if strings.Contains(line, "contents=") {
+			buf = append(buf, line)
+			inContents = true
 			continue
 		}
 		buf = append(buf, line)
@@ -118,7 +131,9 @@ func parseKVLine(s string) map[string]string {
 		eq := i + loc[1] - 1
 		key := s[i+loc[0] : eq]
 		value, next := readKVValue(s, eq+1)
-		out[key] = value
+		if _, exists := out[key]; !exists {
+			out[key] = value
+		}
 		i = next
 	}
 	return out

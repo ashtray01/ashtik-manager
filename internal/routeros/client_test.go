@@ -58,6 +58,30 @@ func TestParseRecordsComments(t *testing.T) {
 	}
 }
 
+func TestParseRecordsFileContents(t *testing.T) {
+	// RouterOS 7.24 adds contents= with the text of a .rsc file. The exported
+	// "set name=..." must not replace the file name.
+	out := ` 0  name=ash-1.rsc type=script size=1432 last-modified=2026-11-27 10:43:26 contents=
+      # 2026-11-27 10:43:24 by RouterOS 7.24.7
+      /system identity
+      set name=wAP-ax-4
+ 1  name=ash-1.backup type=backup size=23.7KiB
+ 2  name=first type=script size=1 name=second`
+	records := ParseRecords(out)
+	if len(records) != 3 {
+		t.Fatalf("records: %+v", records)
+	}
+	if records[0].Fields["name"] != "ash-1.rsc" || records[0].Fields["size"] != "1432" {
+		t.Fatalf("file record: %+v", records[0].Fields)
+	}
+	if records[1].Fields["name"] != "ash-1.backup" || records[1].Fields["size"] != "23.7KiB" {
+		t.Fatalf("backup record: %+v", records[1].Fields)
+	}
+	if records[2].Fields["name"] != "first" {
+		t.Fatalf("duplicate keys must keep the first value: %+v", records[2].Fields)
+	}
+}
+
 func TestParseRecordsGroupedNumbers(t *testing.T) {
 	out := ` 0    R  name="ether1" rx-byte=262 074 258 592 tx-byte=96 210 540 783
          rx-packet=361 486 103 tx-packet=173 340 682 rx-error=0 tx-error=0

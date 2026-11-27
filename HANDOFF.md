@@ -81,10 +81,13 @@ WS без cookie → 401, SPA и deep-link отдаются, `/etc/passwd` че�
 Проверено на kit-main, kit-azina и kit-perm (RouterOS 7.16): резервные копии и
 `.rsc` создаются и скачиваются, health отдаёт температуру (52/61/64 °C), задержка
 пишется (0.1/1.96/52 мс, потери 0), счётчики интерфейсов приходят в гигабайтах
-вместе с типом, MAC и MTU.
+вместе с типом, MAC и MTU. На wap-1-floor (RouterOS 7.24.7) проверен разбор
+`contents=` в `/file print detail`: существующий `.rsc` находится по правильному
+имени.
 
 | Симптом | Причина | Исправление |
 |---|---|---|
+| `text export file: wait-file: file did not appear` на wap (ROS 7.24), хотя файлы есть | `/file print detail` в 7.24 отдаёт `contents=` с полным текстом `.rsc`; строка `set name=<identity>` из него перезаписывала имя файла, и `FileStat` его не находил | блок `contents=` не парсится, повторяющиеся ключи сохраняют первое значение |
 | `binary backup size mismatch: device 73011, downloaded 73014` | `/file print` печатает размер в округлённых единицах (`71.3KiB`), а сравнивался точный размер загрузки | размер из списка используется только для «файл появился и перестал расти»; точная проверка — `Stat()` SFTP после передачи |
 | `text export file: wait-file: file did not appear` | `/export file=… show-sensitive=no`; в ROS 7 `show-sensitive` — флаг без значения, команда отклоняется, но роутер пишет ошибку только в свой лог и возвращает 0 | `/export file=<name>` (секреты скрыты по умолчанию) |
 | Температура не читается | `/system health print` в 7.16+ — таблица `NAME/VALUE/TYPE`; парсер понимал только `key: value` и сохранял заголовок как датчик | `ParseHealth` для обоих форматов, единица из TYPE |

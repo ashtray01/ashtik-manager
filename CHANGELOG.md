@@ -86,6 +86,12 @@ hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
 
 Found in the lab fleet and by the tests written for the beta:
 
+- Backups on RouterOS 7.24 failed with `text export file: wait-file: file did
+  not appear`, although both files were on the router. `/file print detail` now
+  returns a `contents=` block with the whole text of a `.rsc`, and the parser
+  read `set name=<identity>` from it as the file name, so the export was never
+  found. The contents block is no longer parsed and duplicate keys keep the
+  first value.
 - Interface counters were read as the first group of a space-separated number:
   RouterOS prints `rx-byte=262 074 258 592`, and the parser kept `262`, so the
   interface table showed a few bytes where WinBox shows gigabytes. Numbers with
