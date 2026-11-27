@@ -13,6 +13,14 @@ database, no cloud service in the loop.
 real hardware in a lab fleet. See [ROADMAP.md](ROADMAP.md) for what is verified
 and what still needs confirmation on physical devices.
 
+## Screenshots
+
+Captured from AshTik Manager with demo data. IP addresses and serial numbers are masked.
+
+![Dashboard](images/01-dashboard.png)
+
+[Dashboard](images/01-dashboard.png) · [Devices](images/02-devices.png) · [Add device](images/03-add-device.png) · [Device overview](images/04-device-overview.png) · [RouterOS logs](images/05-router-logs.png) · [RouterOS updates](images/06-routeros-updates.png) · [SNMP settings](images/07-snmp-settings.png)
+
 ---
 
 ## What it does

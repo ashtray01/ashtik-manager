@@ -13,6 +13,14 @@ RabbitMQ, внешней СУБД и без облачных сервисов в
 Что подтверждено на реальном оборудовании, а что требует проверки, описано в
 [ROADMAP.md](ROADMAP.md).
 
+## Скриншоты
+
+Снимки интерфейса AshTik Manager с демонстрационными данными. IP-адреса и серийные номера скрыты.
+
+![Дашборд](images/01-dashboard.png)
+
+[Дашборд](images/01-dashboard.png) · [Устройства](images/02-devices.png) · [Добавление устройства](images/03-add-device.png) · [Обзор устройства](images/04-device-overview.png) · [Журнал RouterOS](images/05-router-logs.png) · [Обновления RouterOS](images/06-routeros-updates.png) · [Настройки SNMP](images/07-snmp-settings.png)
+
 ---
 
 ## Что умеет
