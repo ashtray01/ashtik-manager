@@ -3,7 +3,7 @@
 # AshTik Manager. Single runtime container: the SPA is compiled to static files
 # and embedded into the Go binary, so production ships one process and no
 # separate web server. Build with:
-#   docker build --build-arg VERSION=0.1.0-beta.1 -t ashtik-manager .
+#   docker build --build-arg VERSION=1.0.0 -t ashtik-manager .
 
 ARG NODE_IMAGE=node:24-alpine
 ARG GO_IMAGE=golang:1.27-alpine
@@ -36,7 +36,7 @@ COPY migrations ./migrations
 COPY webassets/embed.go ./webassets/embed.go
 COPY --from=frontend /src/webassets/dist ./webassets/dist
 
-ARG VERSION=0.1.0-beta.1
+ARG VERSION=1.0.0
 ARG COMMIT=unknown
 ARG BUILD_DATE=unknown
 ENV GOFLAGS=-trimpath

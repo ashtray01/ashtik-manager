@@ -13,11 +13,11 @@ name: ashtik
 
 services:
   ashtik:
-    image: ghcr.io/ashtik/ashtik-manager:${ASHTIK_VERSION:-0.1.0-beta.1}
+    image: ghcr.io/ashtik/ashtik-manager:${ASHTIK_VERSION:-1.0.0}
     build:
       context: .
       args:
-        VERSION: ${ASHTIK_VERSION:-0.1.0-beta.1}
+        VERSION: ${ASHTIK_VERSION:-1.0.0}
         # Local builds can carry the commit for support: export
         # ASHTIK_BUILD_COMMIT=$(git rev-parse --short HEAD) before building.
         COMMIT: ${ASHTIK_BUILD_COMMIT:-unknown}

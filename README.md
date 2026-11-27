@@ -1,5 +1,7 @@
 # AshTik Manager
 
+**EN** · [RU](README.ru.md)
+
 Self-hosted management for a fleet of MikroTik RouterOS 7 routers. AshTik talks
 to your devices over SSH and optionally SNMP, keeps credentials encrypted at rest, and
 gives one dense web interface for monitoring, configuration backups and
@@ -9,9 +11,9 @@ It is built for a real infrastructure of roughly ten to a few dozen routers: one
 Go binary, one SQLite file, one container. No Redis, no RabbitMQ, no external
 database, no cloud service in the loop.
 
-**Status: v0.1.0-beta.1** — feature complete for the first beta, running against
-real hardware in a lab fleet. See [ROADMAP.md](ROADMAP.md) for what is verified
-and what still needs confirmation on physical devices.
+**Release v1.0.0** · Go · Vue · SQLite · MIT
+
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Recovery guide](docs/disaster-recovery.md)
 
 ## Screenshots
 
@@ -115,7 +117,7 @@ cp .env.example .env
 # generated token from the data volume after the first start.
 chmod 600 .env
 
-docker compose up -d
+docker compose up -d --build
 docker compose logs -f
 ```
 

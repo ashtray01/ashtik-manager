@@ -4,7 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0-beta.1] — unreleased
+## [1.0.0]
+
+- Added SNMP v1, v2c and v3 monitoring, live poll status and metric source labels.
+- Added verified rollback to a prepared RouterOS fallback partition on compatible devices.
+- Improved device editing, draft recovery, charts, logs and Telegram proxy support.
+- Added a screenshot gallery and language navigation to both readmes.
+
+## [0.1.0-beta.1]
 
 First beta. Feature complete against the specification, verified on a lab fleet;
 hardware confirmation items are tracked in [ROADMAP.md](ROADMAP.md).
