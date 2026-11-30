@@ -4,10 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.1] - 2026-11-30
 
 ### Fixed
 
+- The initial setup wizard is no longer reachable once setup is complete:
+  opening `/setup` sends an unauthenticated visitor to the login page and an
+  authenticated administrator to the dashboard. The API already refused a
+  second setup with `409 setup_already_completed`; this closes the UI route too.
 - The `golangci-lint` CI job now installs golangci-lint v2.15.0 (built with the
   same Go release as the module) through `golangci-lint-action` v9, and the
   configuration uses the v2 `linters.exclusions` form.

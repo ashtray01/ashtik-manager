@@ -82,12 +82,16 @@ router.beforeEach(async (to) => {
   if (auth.setupRequired) {
     return to.name === 'setup' ? true : { name: 'setup' }
   }
+  // Setup is complete: the wizard must not be reachable again, even by URL.
+  if (to.name === 'setup') {
+    return { name: auth.authenticated ? 'dashboard' : 'login' }
+  }
   if (!auth.authenticated) {
     if (to.name === 'login') return true
     if (to.meta.public) return true
     return { name: 'login', query: { redirect: to.fullPath } }
   }
-  if (to.name === 'login' || to.name === 'setup') {
+  if (to.name === 'login') {
     return { name: 'dashboard' }
   }
   return true

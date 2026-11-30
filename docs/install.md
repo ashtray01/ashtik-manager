@@ -39,7 +39,7 @@ chmod 600 .env
 Set at minimum:
 
 ```ini
-ASHTIK_VERSION=1.0.0
+ASHTIK_VERSION=1.0.1
 ASHTIK_BIND_ADDR=10.20.0.10      # LAN/VPN address, or 127.0.0.1 behind a proxy
 ASHTIK_PORT=8080
 ASHTIK_TZ=Europe/Moscow          # container clock only
