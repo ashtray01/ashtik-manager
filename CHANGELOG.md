@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-08
+
+### Fixed
+
+- Full SSH polls for devices without SNMP were silently throttled to one every
+  30 minutes, so 15-minute and 1-hour charts had no fresh points even though
+  they exist for wider ranges. The configured poll interval is honoured again;
+  the 30-minute cadence is kept only while SNMP is supplying the metrics.
+- Latency and packet loss are now measured on every SNMP poll as well, so the
+  ping and loss charts fill on all ranges instead of only when a slow SSH poll
+  happened to run.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

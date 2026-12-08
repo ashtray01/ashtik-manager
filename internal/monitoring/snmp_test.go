@@ -40,7 +40,7 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := Poller{deps: Deps{Store: NewStore(db), Cache: NewCache(), Events: events.PublisherNop}}
+	p := Poller{deps: Deps{Store: NewStore(db), Cache: NewCache(), Events: events.PublisherNop, Pinger: fixedPinger{}}}
 	if err = p.pollSNMP(ctx, devices.Device{ID: "r1", Host: "192.0.2.1"}, dir, "1"); err != nil {
 		t.Fatal(err)
 	}
@@ -48,4 +48,16 @@ esac
 	if !ok || s.Source != "SNMP v1" || s.CPULoad == nil || *s.CPULoad != 30 || s.RAMUsed == nil || *s.RAMUsed != 409600 || s.Uptime == nil || *s.Uptime != 123 {
 		t.Fatalf("sample: %+v", s)
 	}
+	if s.PingRTT == nil || *s.PingRTT != 42 {
+		t.Fatalf("SNMP sample must carry latency: %+v", s)
+	}
+}
+
+type fixedPinger struct{}
+
+func (fixedPinger) Available() bool { return true }
+
+func (fixedPinger) Ping(context.Context, string, int) (*float64, float64, error) {
+	rtt := 42.0
+	return &rtt, 0, nil
 }

@@ -475,29 +475,7 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 		}
 	}
 
-	var pingRTT *float64
-	var pingLoss *float64
-	if p.deps.Pinger.Available() {
-		rtt, loss, pingErr := p.deps.Pinger.Ping(ctx, d.Host, 3)
-		if pingErr == nil {
-			pingRTT = rtt
-			l := loss
-			pingLoss = &l
-		} else if !errors.Is(pingErr, ErrICMPUnavailable) {
-			p.deps.Logger.Debug("ping failed", "device", d.ID, "error", pingErr)
-		}
-	}
-	if pingRTT == nil {
-		// ICMP is unavailable in this environment or the router drops echo
-		// requests. The TCP handshake to the SSH port measures the same
-		// manager-to-device path without ICMP, so latency is still recorded.
-		addr := net.JoinHostPort(d.Host, strconv.Itoa(d.Port))
-		if rtt, loss := TCPPing(ctx, addr, 3); rtt != nil {
-			pingRTT = rtt
-			l := loss
-			pingLoss = &l
-		}
-	}
+	pingRTT, pingLoss := p.measureLatency(ctx, d)
 
 	cpu := resource.CPULoad
 	var ramUsed, ramTotal, diskUsed, diskTotal *int64
@@ -610,6 +588,28 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 	return nil
 }
 
+// measureLatency returns the manager-to-device RTT. ICMP is preferred; the
+// TCP handshake to the SSH port measures the same path when ICMP is
+// unavailable or the router drops echo requests.
+func (p *Poller) measureLatency(ctx context.Context, d devices.Device) (*float64, *float64) {
+	if p.deps.Pinger != nil && p.deps.Pinger.Available() {
+		rtt, loss, err := p.deps.Pinger.Ping(ctx, d.Host, 3)
+		if err == nil {
+			l := loss
+			return rtt, &l
+		}
+		if !errors.Is(err, ErrICMPUnavailable) && p.deps.Logger != nil {
+			p.deps.Logger.Debug("ping failed", "device", d.ID, "error", err)
+		}
+	}
+	addr := net.JoinHostPort(d.Host, strconv.Itoa(d.Port))
+	if rtt, loss := TCPPing(ctx, addr, 3); rtt != nil {
+		l := loss
+		return rtt, &l
+	}
+	return nil, nil
+}
+
 // handleFailure classifies a poll error, updates status and schedules backoff.
 func (p *Poller) handleFailure(ctx context.Context, d devices.Device, err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -646,19 +646,27 @@ func (p *Poller) handleFailure(ctx context.Context, d devices.Device, err error)
 	return err
 }
 
+// nextPollInterval returns the SSH poll interval. SNMP already reads the
+// fast-changing metrics every minute, so a device with working SNMP only needs
+// a slower SSH poll for the data SNMP cannot provide. Without SNMP the
+// administrator's poll interval is used as configured.
+func nextPollInterval(configured time.Duration, snmpPrimary bool) time.Duration {
+	if configured <= 0 {
+		configured = 30 * time.Second
+	}
+	if snmpPrimary && configured < 30*time.Minute {
+		return 30 * time.Minute
+	}
+	return configured
+}
+
 func (p *Poller) rescheduleAfterPoll(d devices.Device, err error) {
 	interval := time.Duration(d.PollInterval) * time.Second
 	s := p.scheduleFor(d.ID)
 	p.schedMu.Lock()
-	active := time.Now().Before(s.activeUntil)
 	snmpPrimary := time.Since(s.lastSNMP) < 90*time.Second
 	p.schedMu.Unlock()
-	if (!active || snmpPrimary) && interval < 30*time.Minute {
-		interval = 30 * time.Minute
-	}
-	if interval <= 0 {
-		interval = 30 * time.Second
-	}
+	interval = nextPollInterval(interval, snmpPrimary)
 	next := time.Now().Add(interval + jitter(interval))
 	if err != nil && !errors.Is(err, context.Canceled) {
 		// Backoff after repeated failures, capped at 5 minutes.

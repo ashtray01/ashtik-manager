@@ -143,6 +143,11 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 		return rows
 	}
 	sample := DeviceSample{TS: time.Now().Unix()}
+	// Latency is independent of the metric source, so it is measured here too:
+	// an SNMP device would otherwise only get a ping sample on the slow SSH
+	// poll and the latency charts would stay empty. Measure it before the
+	// snmpwalk calls consume the poll deadline.
+	sample.PingRTT, sample.PingLoss = p.measureLatency(ctx, d)
 	var sum, count float64
 	for _, v := range walk(".1.3.6.1.2.1.25.3.3.1.2") {
 		n, err := strconv.ParseInt(v, 10, 64)
@@ -222,9 +227,13 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 	if err := p.deps.Store.InsertDevice(ctx, d.ID, sample); err != nil {
 		return err
 	}
-	snap := Snapshot{DeviceID: d.ID, TS: sample.TS, Source: "SNMP v" + version, CPULoad: sample.CPULoad, RAMTotal: sample.RAMTotal, RAMUsed: sample.RAMUsed, DiskTotal: sample.DiskTotal, DiskUsed: sample.DiskUsed, Uptime: sample.Uptime, RxBps: sample.RxBps, TxBps: sample.TxBps}
+	snap := Snapshot{DeviceID: d.ID, TS: sample.TS, Source: "SNMP v" + version, CPULoad: sample.CPULoad, RAMTotal: sample.RAMTotal, RAMUsed: sample.RAMUsed, DiskTotal: sample.DiskTotal, DiskUsed: sample.DiskUsed, Uptime: sample.Uptime, RxBps: sample.RxBps, TxBps: sample.TxBps,
+		PingRTT: sample.PingRTT, PingLoss: sample.PingLoss}
 	if last, ok := p.deps.Cache.Get(d.ID); ok {
-		snap.PingRTT, snap.PingLoss, snap.Temperature = last.PingRTT, last.PingLoss, last.Temperature
+		snap.Temperature = last.Temperature
+		if snap.PingRTT == nil {
+			snap.PingRTT, snap.PingLoss = last.PingRTT, last.PingLoss
+		}
 	}
 	p.deps.Cache.Set(snap)
 	p.deps.Events.Publish(events.TopicMetrics, snap)
