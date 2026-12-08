@@ -125,6 +125,77 @@ func PreviousDaily(now time.Time, clock string) time.Time {
 	return candidate
 }
 
+// Backup schedule frequencies.
+const (
+	FrequencyDaily   = "daily"
+	FrequencyWeekly  = "weekly"
+	FrequencyMonthly = "monthly"
+)
+
+// NormalizeFrequency validates a schedule frequency. An empty value means the
+// daily default.
+func NormalizeFrequency(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", FrequencyDaily:
+		return FrequencyDaily, nil
+	case FrequencyWeekly:
+		return FrequencyWeekly, nil
+	case FrequencyMonthly:
+		return FrequencyMonthly, nil
+	default:
+		return "", fmt.Errorf("frequency must be daily, weekly or monthly")
+	}
+}
+
+// PreviousOccurrence returns the most recent scheduled moment at or before now
+// for the given frequency, ISO weekday (1..7) and day of month (1..31). A day
+// that does not exist in a month falls back to that month's last day.
+func PreviousOccurrence(now time.Time, frequency string, weekday, monthday int, clock string) time.Time {
+	h, m, err := ParseClock(clock)
+	if err != nil {
+		return now
+	}
+	loc := now.Location()
+	at := func(year int, month time.Month, day int) time.Time {
+		return time.Date(year, month, day, h, m, 0, 0, loc)
+	}
+	switch frequency {
+	case FrequencyWeekly:
+		if weekday < 1 || weekday > 7 {
+			weekday = 1
+		}
+		back := (ISOWeekday(now) - weekday + 7) % 7
+		day := now.AddDate(0, 0, -back)
+		candidate := at(day.Year(), day.Month(), day.Day())
+		if candidate.After(now) {
+			candidate = candidate.AddDate(0, 0, -7)
+		}
+		return candidate
+	case FrequencyMonthly:
+		if monthday < 1 || monthday > 31 {
+			monthday = 1
+		}
+		year, month, _ := now.Date()
+		candidate := at(year, month, clampMonthDay(year, month, monthday))
+		if candidate.After(now) {
+			prev := time.Date(year, month, 1, 0, 0, 0, 0, loc).AddDate(0, -1, 0)
+			candidate = at(prev.Year(), prev.Month(), clampMonthDay(prev.Year(), prev.Month(), monthday))
+		}
+		return candidate
+	default:
+		return PreviousDaily(now, clock)
+	}
+}
+
+// clampMonthDay limits day to the last day of the month.
+func clampMonthDay(year int, month time.Month, day int) int {
+	last := time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	if day > last {
+		return last
+	}
+	return day
+}
+
 // SameDay reports whether two instants fall on the same calendar day in loc.
 func SameDay(a, b time.Time, loc *time.Location) bool {
 	ay, am, ad := a.In(loc).Date()

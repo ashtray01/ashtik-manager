@@ -62,6 +62,9 @@ interface FormState {
   routerboot_auto: boolean
   backup_enabled: boolean
   backup_schedule: string
+  backup_frequency: string
+  backup_weekday: number
+  backup_monthday: number
   backup_retention_days: number
   notifications_enabled: boolean
   monitor_interfaces: string
@@ -98,6 +101,9 @@ function emptyForm(): FormState {
     routerboot_auto: false,
     backup_enabled: true,
     backup_schedule: '02:00',
+    backup_frequency: '',
+    backup_weekday: 0,
+    backup_monthday: 0,
     backup_retention_days: 30,
     notifications_enabled: true,
     monitor_interfaces: '',
@@ -137,6 +143,9 @@ function fromDevice(device: Device): FormState {
     routerboot_auto: device.routerboot_auto,
     backup_enabled: device.backup_enabled,
     backup_schedule: device.backup_schedule,
+    backup_frequency: device.backup_frequency ?? '',
+    backup_weekday: device.backup_weekday ?? 0,
+    backup_monthday: device.backup_monthday ?? 0,
     backup_retention_days: device.backup_retention_days,
     notifications_enabled: device.notifications_enabled,
     monitor_interfaces: (device.monitor_interfaces ?? []).join(', '),
@@ -406,6 +415,9 @@ async function save() {
     routerboot_auto: form.routerboot_auto,
     backup_enabled: form.backup_enabled,
     backup_schedule: form.backup_schedule,
+    backup_frequency: form.backup_frequency,
+    backup_weekday: form.backup_weekday,
+    backup_monthday: form.backup_monthday,
     backup_retention_days: form.backup_retention_days,
     notifications_enabled: form.notifications_enabled,
     monitor_interfaces: splitList(form.monitor_interfaces),
@@ -759,6 +771,29 @@ async function save() {
           <div class="field">
             <label class="label" for="df-backup-time">{{ t('devices.backupSchedule') }}</label>
             <input id="df-backup-time" v-model="form.backup_schedule" class="input" type="time" />
+          </div>
+          <div class="field">
+            <label class="label" for="df-backup-freq">{{ t('devices.backupFrequency') }}</label>
+            <select id="df-backup-freq" v-model="form.backup_frequency" class="select">
+              <option value="">{{ t('devices.backupFrequencyInherit') }}</option>
+              <option value="daily">{{ t('devices.backupFrequencyDaily') }}</option>
+              <option value="weekly">{{ t('devices.backupFrequencyWeekly') }}</option>
+              <option value="monthly">{{ t('devices.backupFrequencyMonthly') }}</option>
+            </select>
+          </div>
+          <div v-if="form.backup_frequency === 'weekly'" class="field">
+            <label class="label" for="df-backup-weekday">{{ t('devices.backupWeekday') }}</label>
+            <select id="df-backup-weekday" v-model.number="form.backup_weekday" class="select">
+              <option :value="0">{{ t('devices.backupWeekdayInherit') }}</option>
+              <option v-for="day in weekdays" :key="day.value" :value="day.value">
+                {{ t(`devices.weekdaysShort.${day.key}`) }}
+              </option>
+            </select>
+          </div>
+          <div v-if="form.backup_frequency === 'monthly'" class="field">
+            <label class="label" for="df-backup-monthday">{{ t('devices.backupMonthday') }}</label>
+            <input id="df-backup-monthday" v-model.number="form.backup_monthday" class="input" type="number" min="0" max="31" />
+            <span class="hint">{{ t('devices.backupMonthdayHint') }}</span>
           </div>
           <div class="field">
             <label class="label" for="df-backup-ret">{{ t('devices.backupRetention') }}</label>

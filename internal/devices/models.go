@@ -61,6 +61,9 @@ type Device struct {
 	RouterbootAuto       bool     `json:"routerboot_auto"`
 	BackupEnabled        bool     `json:"backup_enabled"`
 	BackupSchedule       string   `json:"backup_schedule"`
+	BackupFrequency      string   `json:"backup_frequency"`
+	BackupWeekday        int      `json:"backup_weekday"`
+	BackupMonthday       int      `json:"backup_monthday"`
 	BackupRetentionDays  int      `json:"backup_retention_days"`
 	NotificationsEnabled bool     `json:"notifications_enabled"`
 	MonitorInterfaces    []string `json:"monitor_interfaces"`
@@ -184,6 +187,9 @@ type Input struct {
 	RouterbootAuto       *bool    `json:"routerboot_auto"`
 	BackupEnabled        *bool    `json:"backup_enabled"`
 	BackupSchedule       string   `json:"backup_schedule"`
+	BackupFrequency      *string  `json:"backup_frequency"`
+	BackupWeekday        *int     `json:"backup_weekday"`
+	BackupMonthday       *int     `json:"backup_monthday"`
 	BackupRetentionDays  *int     `json:"backup_retention_days"`
 	NotificationsEnabled *bool    `json:"notifications_enabled"`
 	MonitorInterfaces    []string `json:"monitor_interfaces"`
@@ -312,6 +318,21 @@ func ValidateInput(in *Input) error {
 	if _, _, err := scheduler.ParseClock(in.BackupSchedule); err != nil {
 		return fmt.Errorf("backup schedule: %w", err)
 	}
+	if in.BackupFrequency != nil {
+		if v := strings.TrimSpace(*in.BackupFrequency); v != "" {
+			freq, err := scheduler.NormalizeFrequency(v)
+			if err != nil {
+				return fmt.Errorf("backup frequency: %w", err)
+			}
+			*in.BackupFrequency = freq
+		}
+	}
+	if in.BackupWeekday != nil && (*in.BackupWeekday < 0 || *in.BackupWeekday > 7) {
+		return fmt.Errorf("backup weekday must be between 1 and 7 (0 inherits the default)")
+	}
+	if in.BackupMonthday != nil && (*in.BackupMonthday < 0 || *in.BackupMonthday > 31) {
+		return fmt.Errorf("backup month day must be between 1 and 31 (0 inherits the default)")
+	}
 	if in.Priority != nil && (*in.Priority < 1 || *in.Priority > 10000) {
 		return fmt.Errorf("priority must be between 1 and 10000")
 	}
@@ -337,8 +358,9 @@ func ValidateInput(in *Input) error {
 	return nil
 }
 
-func boolPtr(v bool) *bool { return &v }
-func intPtr(v int) *int    { return &v }
+func boolPtr(v bool) *bool       { return &v }
+func intPtr(v int) *int          { return &v }
+func stringPtr(v string) *string { return &v }
 func vOr[T any](p *T, def T) T {
 	if p == nil {
 		return def

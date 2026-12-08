@@ -512,6 +512,15 @@ func (s *Service) Delete(ctx context.Context, id string, meta audit.Meta) error 
 }
 
 // Usage returns total stored bytes and backup count.
+// LastSuccess returns the creation time of the newest successful backup, or
+// zero when none exists.
+func (s *Service) LastSuccess(ctx context.Context) (int64, error) {
+	var ts int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(created_at), 0) FROM backups WHERE result = 'success'`).Scan(&ts)
+	return ts, err
+}
+
 func (s *Service) Usage(ctx context.Context) (int64, int, error) {
 	var total int64
 	var count int

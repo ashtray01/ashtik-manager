@@ -105,3 +105,33 @@ func TestSetManyStillRejectsUnknownKeys(t *testing.T) {
 		t.Fatal("an unknown setting was accepted")
 	}
 }
+
+func TestBackupScheduleSettingsValidation(t *testing.T) {
+	cases := []struct {
+		key   string
+		value string
+		ok    bool
+	}{
+		{settings.BackupScheduleFrequency, "daily", true},
+		{settings.BackupScheduleFrequency, "weekly", true},
+		{settings.BackupScheduleFrequency, "monthly", true},
+		{settings.BackupScheduleFrequency, "hourly", false},
+		{settings.BackupScheduleWeekday, "1", true},
+		{settings.BackupScheduleWeekday, "7", true},
+		{settings.BackupScheduleWeekday, "0", false},
+		{settings.BackupScheduleWeekday, "8", false},
+		{settings.BackupScheduleMonthday, "1", true},
+		{settings.BackupScheduleMonthday, "31", true},
+		{settings.BackupScheduleMonthday, "0", false},
+		{settings.BackupScheduleMonthday, "32", false},
+	}
+	for _, tc := range cases {
+		err := settings.Validate(tc.key, tc.value)
+		if tc.ok && err != nil {
+			t.Fatalf("Validate(%s, %q) = %v, want nil", tc.key, tc.value, err)
+		}
+		if !tc.ok && err == nil {
+			t.Fatalf("Validate(%s, %q) = nil, want an error", tc.key, tc.value)
+		}
+	}
+}

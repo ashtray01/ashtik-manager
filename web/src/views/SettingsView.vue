@@ -352,10 +352,31 @@ onMounted(async () => {
       <div class="panel-head"><span class="panel-title">{{ t('settings.backupDefaults') }}</span></div>
       <div class="panel-body">
         <div class="form-grid">
+          <div class="field">
+            <label class="label" for="st-bfreq">{{ t('settings.backupFrequency') }}</label>
+            <select id="st-bfreq" v-model="values['backups.schedule_frequency']" class="select">
+              <option value="daily">{{ t('devices.backupFrequencyDaily') }}</option>
+              <option value="weekly">{{ t('devices.backupFrequencyWeekly') }}</option>
+              <option value="monthly">{{ t('devices.backupFrequencyMonthly') }}</option>
+            </select>
+          </div>
+          <div v-if="values['backups.schedule_frequency'] === 'weekly'" class="field">
+            <label class="label" for="st-bweekday">{{ t('settings.backupWeekday') }}</label>
+            <select id="st-bweekday" v-model="values['backups.schedule_weekday']" class="select">
+              <option v-for="day in weekdays" :key="day.value" :value="String(day.value)">
+                {{ t(`devices.weekdaysShort.${day.key}`) }}
+              </option>
+            </select>
+          </div>
+          <div v-if="values['backups.schedule_frequency'] === 'monthly'" class="field">
+            <label class="label" for="st-bmonthday">{{ t('settings.backupMonthday') }}</label>
+            <input id="st-bmonthday" v-model="values['backups.schedule_monthday']" class="input" type="number" min="1" max="31" />
+          </div>
           <div class="field"><label class="label" for="st-bret">{{ t('settings.backupRetention') }}</label><input id="st-bret" v-model="values['backups.default_retention_days']" class="input" type="number" min="1" /></div>
           <div class="field"><label class="label" for="st-bkeep">{{ t('settings.keepSuccessful') }}</label><input id="st-bkeep" v-model="values['backups.keep_last_successful']" class="input" type="number" min="1" /></div>
         </div>
-        <div class="hint" style="margin-top: 10px">{{ t('backups.retentionNote') }}</div>
+        <div class="hint" style="margin-top: 10px">{{ t('settings.backupScheduleNote') }}</div>
+        <div class="hint">{{ t('backups.retentionNote') }}</div>
       </div>
     </div>
 

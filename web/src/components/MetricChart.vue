@@ -23,10 +23,12 @@ const props = withDefaults(
     unit?: ChartUnit
     height?: number
     yMax?: number
+    xMin?: number
+    xMax?: number
     showLegend?: boolean
     smooth?: boolean
   }>(),
-  { unit: 'number', height: 180, yMax: 0, showLegend: true, smooth: false },
+  { unit: 'number', height: 180, yMax: 0, xMin: 0, xMax: 0, showLegend: true, smooth: false },
 )
 
 const el = ref<HTMLDivElement | null>(null)
@@ -131,6 +133,8 @@ function buildOption(): EChartsCoreOption {
     },
     xAxis: {
       type: 'time',
+      min: props.xMin > 0 ? props.xMin : undefined,
+      max: props.xMax > 0 ? props.xMax : undefined,
       axisLine: { lineStyle: { color: border } },
       axisTick: { show: false },
       axisLabel: { color: text3, fontSize: 10, hideOverlap: true, formatter: (value: number) => formatTime(Math.floor(value / 1000)) },
@@ -191,7 +195,7 @@ onBeforeUnmount(() => {
   chart = null
 })
 
-watch(() => [props.series, props.unit, props.yMax, props.smooth], render, { deep: true })
+watch(() => [props.series, props.unit, props.yMax, props.xMin, props.xMax, props.smooth], render, { deep: true })
 </script>
 
 <template>

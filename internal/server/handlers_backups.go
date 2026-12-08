@@ -35,7 +35,14 @@ func (s *Server) handleBackupUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total_bytes": total, "count": count})
+	lastSuccess, err := s.deps.Backups.LastSuccess(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"total_bytes": total, "count": count, "last_success_at": lastSuccess,
+	})
 }
 
 func (s *Server) handleBackupDownload(w http.ResponseWriter, r *http.Request) {

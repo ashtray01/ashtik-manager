@@ -52,6 +52,9 @@ export interface Device {
   routerboot_auto: boolean
   backup_enabled: boolean
   backup_schedule: string
+  backup_frequency: string
+  backup_weekday: number
+  backup_monthday: number
   backup_retention_days: number
   notifications_enabled: boolean
   monitor_interfaces: string[]

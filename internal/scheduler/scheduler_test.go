@@ -118,3 +118,66 @@ func TestParseWeekdays(t *testing.T) {
 		t.Fatal("expected error for empty")
 	}
 }
+
+func TestNormalizeFrequency(t *testing.T) {
+	for _, value := range []string{"", "daily", "DAILY", " weekly ", "monthly"} {
+		if _, err := NormalizeFrequency(value); err != nil {
+			t.Fatalf("NormalizeFrequency(%q): %v", value, err)
+		}
+	}
+	if _, err := NormalizeFrequency("hourly"); err == nil {
+		t.Fatal("expected an error for hourly")
+	}
+}
+
+func TestPreviousOccurrenceWeekly(t *testing.T) {
+	loc := time.UTC
+	// Tuesday 2026-12-08 11:00.
+	now := time.Date(2026, 12, 8, 11, 0, 0, 0, loc)
+	got := PreviousOccurrence(now, FrequencyWeekly, 1, 0, "03:00")
+	want := time.Date(2026, 12, 7, 3, 0, 0, 0, loc) // Monday
+	if !got.Equal(want) {
+		t.Fatalf("weekly prev = %v, want %v", got, want)
+	}
+
+	// Monday before the scheduled time belongs to the previous week.
+	early := time.Date(2026, 12, 7, 2, 0, 0, 0, loc)
+	got = PreviousOccurrence(early, FrequencyWeekly, 1, 0, "03:00")
+	want = time.Date(2026, 11, 30, 3, 0, 0, 0, loc)
+	if !got.Equal(want) {
+		t.Fatalf("weekly prev before time = %v, want %v", got, want)
+	}
+}
+
+func TestPreviousOccurrenceMonthly(t *testing.T) {
+	loc := time.UTC
+	now := time.Date(2026, 12, 8, 11, 0, 0, 0, loc)
+	got := PreviousOccurrence(now, FrequencyMonthly, 0, 15, "03:00")
+	want := time.Date(2026, 11, 15, 3, 0, 0, 0, loc)
+	if !got.Equal(want) {
+		t.Fatalf("monthly prev = %v, want %v", got, want)
+	}
+
+	// Day 31 falls back to the last day of a short month.
+	got = PreviousOccurrence(now, FrequencyMonthly, 0, 31, "03:00")
+	want = time.Date(2026, 11, 30, 3, 0, 0, 0, loc)
+	if !got.Equal(want) {
+		t.Fatalf("monthly clamp = %v, want %v", got, want)
+	}
+
+	// April has 30 days: the 31st becomes 30 April.
+	apr := time.Date(2026, 4, 30, 4, 0, 0, 0, loc)
+	got = PreviousOccurrence(apr, FrequencyMonthly, 0, 31, "03:00")
+	want = time.Date(2026, 4, 30, 3, 0, 0, 0, loc)
+	if !got.Equal(want) {
+		t.Fatalf("monthly april = %v, want %v", got, want)
+	}
+
+	// Before this month's day, the previous month is used.
+	early := time.Date(2026, 12, 3, 11, 0, 0, 0, loc)
+	got = PreviousOccurrence(early, FrequencyMonthly, 0, 15, "03:00")
+	want = time.Date(2026, 11, 15, 3, 0, 0, 0, loc)
+	if !got.Equal(want) {
+		t.Fatalf("monthly previous month = %v, want %v", got, want)
+	}
+}

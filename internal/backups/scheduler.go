@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ashtik/ashtik-manager/internal/audit"
+	"github.com/ashtik/ashtik-manager/internal/devices"
 	"github.com/ashtik/ashtik-manager/internal/jobs"
 	"github.com/ashtik/ashtik-manager/internal/scheduler"
 	"github.com/ashtik/ashtik-manager/internal/settings"
@@ -45,8 +46,8 @@ func (s *Service) schedulerLoop() {
 	}
 }
 
-// enqueueDueBackups creates one backup job per device per day, after the
-// configured local schedule time.
+// enqueueDueBackups creates one backup job per device for the current daily,
+// weekly or monthly schedule period, after the configured local time.
 func (s *Service) enqueueDueBackups() {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
@@ -74,7 +75,11 @@ func (s *Service) enqueueDueBackups() {
 		if _, _, err := scheduler.ParseClock(schedule); err != nil {
 			continue
 		}
-		previous := scheduler.PreviousDaily(now, schedule)
+		frequency, weekday, monthday, ok := s.backupSchedule(d)
+		if !ok {
+			continue
+		}
+		previous := scheduler.PreviousOccurrence(now, frequency, weekday, monthday, schedule)
 		done, err := s.hasRecentBackup(ctx, d.ID, previous.Unix())
 		if err != nil {
 			s.logger.Error("backup scheduler: check recent", "device", d.ID, "error", err)
@@ -100,6 +105,34 @@ func (s *Service) enqueueDueBackups() {
 			}
 		}
 	}
+}
+
+// backupSchedule resolves the per-device schedule. Empty fields inherit the
+// global defaults from Settings.
+func (s *Service) backupSchedule(d devices.Device) (frequency string, weekday, monthday int, ok bool) {
+	frequency = strings.TrimSpace(d.BackupFrequency)
+	if frequency == "" {
+		frequency = s.settings.Get(settings.BackupScheduleFrequency)
+	}
+	frequency, err := scheduler.NormalizeFrequency(frequency)
+	if err != nil {
+		return "", 0, 0, false
+	}
+	weekday = d.BackupWeekday
+	if weekday == 0 {
+		weekday = s.settings.GetInt(settings.BackupScheduleWeekday)
+	}
+	monthday = d.BackupMonthday
+	if monthday == 0 {
+		monthday = s.settings.GetInt(settings.BackupScheduleMonthday)
+	}
+	if weekday < 1 || weekday > 7 {
+		weekday = 1
+	}
+	if monthday < 1 || monthday > 31 {
+		monthday = 1
+	}
+	return frequency, weekday, monthday, true
 }
 
 func (s *Service) hasRecentBackup(ctx context.Context, deviceID string, since int64) (bool, error) {

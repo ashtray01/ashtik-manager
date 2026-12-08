@@ -22,19 +22,30 @@ type Point = [number, number | null]
 type NumericKey = 'cpu_load' | 'ping_rtt' | 'ping_loss'
 
 function mapPoints(points: MetricPoint[], key: NumericKey): Point[] {
-  return points.filter(p => p.offline || p[key] != null).map((p) => [Number(p.ts) * 1000, p.offline || p[key] === null || p[key] === undefined ? null : Number(p[key])])
+  return points.map((p) => [
+    Number(p.ts) * 1000,
+    p.empty_bucket || p.offline || p[key] === null || p[key] === undefined ? null : Number(p[key]),
+  ])
 }
 
-const samples = computed(() => (series.value?.points ?? []).filter(p => !p.empty_bucket))
-const cpuPoints = computed(() => mapPoints(samples.value, 'cpu_load'))
-const pingPoints = computed(() => mapPoints(samples.value, 'ping_rtt'))
-const lossPoints = computed(() => mapPoints(samples.value, 'ping_loss'))
+const allPoints = computed(() => series.value?.points ?? [])
+// Empty buckets stay in the series as nulls, so the line breaks on a gap
+// instead of silently connecting two distant samples.
+const samples = computed(() => allPoints.value.filter(p => !p.empty_bucket))
+const cpuPoints = computed(() => mapPoints(allPoints.value, 'cpu_load'))
+const pingPoints = computed(() => mapPoints(allPoints.value, 'ping_rtt'))
+const lossPoints = computed(() => mapPoints(allPoints.value, 'ping_loss'))
 const ramPoints = computed<Point[]>(() =>
-  samples.value.filter(p => p.offline || p.ram_used != null).map((p) => {
-    const r = p.offline ? null : ratio(p.ram_used, p.ram_total)
+  allPoints.value.map((p) => {
+    const r = p.empty_bucket || p.offline ? null : ratio(p.ram_used, p.ram_total)
     return [p.ts * 1000, r === null ? null : r]
   }),
 )
+
+// The chart axis always covers the requested range, even when the device has
+// only a couple of samples or is offline for most of it.
+const axisFrom = computed(() => (series.value?.from ?? 0) * 1000)
+const axisTo = computed(() => (series.value?.to ?? 0) * 1000)
 
 const cpuSeries = computed(() => [{ name: t('device.cpuLoad'), data: cpuPoints.value, area: true }])
 const ramSeries = computed(() => [{ name: t('device.ramUsage'), data: ramPoints.value, area: true }])
@@ -53,7 +64,9 @@ const traffic = computed(() => {
       map.set(point.ts, current)
     }
   }
-  const ts = [...map.keys()].sort((a, b) => a - b)
+  const ts = allPoints.value.length
+    ? allPoints.value.map((p) => p.ts)
+    : [...map.keys()].sort((a, b) => a - b)
   return {
     rx: ts.map((x) => [x * 1000, map.get(x)?.rx ?? null] as Point),
     tx: ts.map((x) => [x * 1000, map.get(x)?.tx ?? null] as Point),
@@ -182,25 +195,25 @@ function meterClass(value: number | null): string {
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.cpuLoad') }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="cpuSeries" unit="percent" :y-max="100" :show-legend="false" />
+          <MetricChart :series="cpuSeries" unit="percent" :y-max="100" :x-min="axisFrom" :x-max="axisTo" :show-legend="false" />
         </div>
       </section>
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.ramUsage') }}</span><span class="spacer" /><span class="dim xs">{{ formatBytes(metrics?.ram_total ?? samples.at(-1)?.ram_total) }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="ramSeries" unit="percent" :y-max="100" :show-legend="false" />
+          <MetricChart :series="ramSeries" unit="percent" :y-max="100" :x-min="axisFrom" :x-max="axisTo" :show-legend="false" />
         </div>
       </section>
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.ping') }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="pingSeries" unit="ms" :show-legend="false" />
+          <MetricChart :series="pingSeries" unit="ms" :x-min="axisFrom" :x-max="axisTo" :show-legend="false" />
         </div>
       </section>
       <section class="panel chart-card">
         <div class="panel-head"><span class="panel-title">{{ t('device.loss') }}</span></div>
         <div class="panel-body">
-          <MetricChart :series="lossSeries" unit="percent" :y-max="100" :show-legend="false" />
+          <MetricChart :series="lossSeries" unit="percent" :y-max="100" :x-min="axisFrom" :x-max="axisTo" :show-legend="false" />
         </div>
       </section>
       <section v-if="traffic.rx.length" class="panel chart-card" style="grid-column: 1 / -1">
@@ -209,6 +222,8 @@ function meterClass(value: number | null): string {
           <MetricChart
             :series="trafficSeries"
             unit="bitrate"
+            :x-min="axisFrom"
+            :x-max="axisTo"
           />
         </div>
       </section>

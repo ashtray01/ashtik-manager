@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- Backup schedules can run daily, weekly or monthly. A device can choose its own
+  frequency, weekday (1-7) or day of month (1-31, clamped to the last day of a
+  short month); empty values inherit the defaults from Settings -> Backups.
+- Settings -> Backups now exposes the default frequency, weekday and day of
+  month used by new devices and by devices set to inherit the defaults.
+
+### Fixed
+
+- Metric charts always cover the selected range (15 minutes, 1 hour, and so on)
+  and break the line on missing samples instead of silently shrinking the X
+  axis to the few points that exist. A range without samples shows "No data".
+- The backups page card no longer reads "Never: 9 hours ago". It is labelled
+  "Last successful backup" and shows the age of the newest successful copy, or
+  "Never" when none exists.
+
+### Changed
+
+- The backup scheduler resolves each device's schedule against the global
+  defaults at run time, so changing the defaults affects inheriting devices.
+
 ## [1.0.1] - 2026-11-30
 
 ### Fixed

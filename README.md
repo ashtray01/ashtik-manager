@@ -11,7 +11,7 @@ It is built for a real infrastructure of roughly ten to a few dozen routers: one
 Go binary, one SQLite file, one container. No Redis, no RabbitMQ, no external
 database, no cloud service in the loop.
 
-**Release v1.0.1** · Go · Vue · SQLite · MIT
+**Release v1.1.0** · Go · Vue · SQLite · MIT
 
 [Quick start](#quick-start) · [Screenshots](#screenshots) · [Recovery guide](docs/disaster-recovery.md)
 

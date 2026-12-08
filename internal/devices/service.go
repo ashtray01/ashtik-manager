@@ -216,17 +216,19 @@ func (s *Service) Create(ctx context.Context, in Input, meta audit.Meta) (Device
 			update_check_interval, update_check_time, channel, auto_update, update_delay_days,
 			maintenance_start, maintenance_end, allowed_weekdays, priority, critical,
 			allow_critical_auto, routerboot_auto, backup_enabled, backup_schedule,
-			backup_retention_days, notifications_enabled, monitor_interfaces, check_targets,
+			backup_frequency, backup_weekday, backup_monthday, backup_retention_days,
+			notifications_enabled, monitor_interfaces, check_targets,
 			host_key, host_key_fingerprint, host_key_approved_at, host_key_changed_at,
 			status, status_since, status_detail, created_at, updated_at
-		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			id, in.Name, in.Host, in.Port, in.Username, in.GroupID, in.Description, vOr(in.MonitoringEnabled, true),
 			vOr(in.PollInterval, 30), vOr(in.CheckInterval, 15), vOr(in.InfoInterval, 600),
 			vOr(in.InterfaceInterval, 60), vOr(in.LogInterval, 60), vOr(in.UpdateCheckInterval, 86400),
 			in.UpdateCheckTime, in.Channel, vOr(in.AutoUpdate, false), vOr(in.UpdateDelayDays, 3),
 			in.MaintenanceStart, in.MaintenanceEnd, in.AllowedWeekdays, vOr(in.Priority, 100),
 			vOr(in.Critical, false), vOr(in.AllowCriticalAuto, false), vOr(in.RouterbootAuto, false),
-			vOr(in.BackupEnabled, true), in.BackupSchedule, vOr(in.BackupRetentionDays, 30),
+			vOr(in.BackupEnabled, true), in.BackupSchedule, vOr(in.BackupFrequency, ""),
+			vOr(in.BackupWeekday, 0), vOr(in.BackupMonthday, 0), vOr(in.BackupRetentionDays, 30),
 			vOr(in.NotificationsEnabled, true), marshalStrings(in.MonitorInterfaces),
 			marshalStrings(in.CheckTargets), hostKey, fingerprint, approvedAt, 0,
 			status, now, detail, now, now)
@@ -297,6 +299,15 @@ func (s *Service) Update(ctx context.Context, id string, in Input, meta audit.Me
 	}
 	if in.BackupSchedule == "" {
 		in.BackupSchedule = existing.BackupSchedule
+	}
+	if in.BackupFrequency == nil {
+		in.BackupFrequency = stringPtr(existing.BackupFrequency)
+	}
+	if in.BackupWeekday == nil {
+		in.BackupWeekday = intPtr(existing.BackupWeekday)
+	}
+	if in.BackupMonthday == nil {
+		in.BackupMonthday = intPtr(existing.BackupMonthday)
 	}
 	if in.MonitorInterfaces == nil {
 		in.MonitorInterfaces = existing.MonitorInterfaces
@@ -396,7 +407,8 @@ func (s *Service) Update(ctx context.Context, id string, in Input, meta audit.Me
 			update_check_interval=?, update_check_time=?, channel=?, auto_update=?, update_delay_days=?,
 			maintenance_start=?, maintenance_end=?, allowed_weekdays=?, priority=?, critical=?,
 			allow_critical_auto=?, routerboot_auto=?, backup_enabled=?, backup_schedule=?,
-			backup_retention_days=?, notifications_enabled=?, monitor_interfaces=?, check_targets=?,
+			backup_frequency=?, backup_weekday=?, backup_monthday=?, backup_retention_days=?,
+			notifications_enabled=?, monitor_interfaces=?, check_targets=?,
 			host_key=?, host_key_fingerprint=?, host_key_approved_at=?, host_key_changed_at=?,
 			status=?, status_since=?, status_detail=?, updated_at=?
 			WHERE id=?`,
@@ -406,7 +418,8 @@ func (s *Service) Update(ctx context.Context, id string, in Input, meta audit.Me
 			in.UpdateCheckTime, in.Channel, vOr(in.AutoUpdate, false), vOr(in.UpdateDelayDays, 3),
 			in.MaintenanceStart, in.MaintenanceEnd, in.AllowedWeekdays, vOr(in.Priority, 100),
 			vOr(in.Critical, false), vOr(in.AllowCriticalAuto, false), vOr(in.RouterbootAuto, false),
-			vOr(in.BackupEnabled, true), in.BackupSchedule, vOr(in.BackupRetentionDays, 30),
+			vOr(in.BackupEnabled, true), in.BackupSchedule, vOr(in.BackupFrequency, ""),
+			vOr(in.BackupWeekday, 0), vOr(in.BackupMonthday, 0), vOr(in.BackupRetentionDays, 30),
 			vOr(in.NotificationsEnabled, true), marshalStrings(in.MonitorInterfaces),
 			marshalStrings(in.CheckTargets), hostKey, fingerprint, approvedAt, changedAt,
 			status, now, detail, now, id)

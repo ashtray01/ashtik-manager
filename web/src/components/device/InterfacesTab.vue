@@ -25,6 +25,10 @@ function points(key: keyof InterfacePoint): Array<[number, number | null]> {
 
 const hasHistory = computed(() => Boolean(selected.value && series.value?.interfaces?.[selected.value]?.length))
 
+// Keep the X axis on the requested range: a sparse series must not shrink it.
+const axisFrom = computed(() => (series.value?.from ?? 0) * 1000)
+const axisTo = computed(() => (series.value?.to ?? 0) * 1000)
+
 async function load() {
   loading.value = true
   try {
@@ -123,6 +127,8 @@ watch(
                 { name: t('device.tx'), data: points('tx_bps') },
               ]"
               unit="bitrate"
+              :x-min="axisFrom"
+              :x-max="axisTo"
             />
           </div>
           <div>
@@ -133,6 +139,8 @@ watch(
                 { name: t('device.tx'), data: points('tx_pps') },
               ]"
               unit="number"
+              :x-min="axisFrom"
+              :x-max="axisTo"
             />
           </div>
           <div style="grid-column: 1 / -1">
@@ -145,6 +153,8 @@ watch(
                 { name: `${t('device.tx')} ${t('interfaces.drops')}`, data: points('tx_drops') },
               ]"
               unit="number"
+              :x-min="axisFrom"
+              :x-max="axisTo"
             />
           </div>
         </div>

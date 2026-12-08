@@ -15,7 +15,7 @@ const toasts = useToasts()
 
 const backups = ref<Backup[]>([])
 const total = ref(0)
-const usage = ref({ total_bytes: 0, count: 0 })
+const usage = ref({ total_bytes: 0, count: 0, last_success_at: 0 })
 const devices = ref<DeviceRow[]>([])
 const deviceFilter = ref('')
 const page = ref(1)
@@ -41,7 +41,7 @@ async function load(silent = false) {
     if (deviceFilter.value) params.set('device_id', deviceFilter.value)
     const [list, used] = await Promise.all([
       api<{ items: Backup[]; total: number }>(`/backups?${params.toString()}`),
-      api<{ total_bytes: number; count: number }>('/backups/usage'),
+      api<{ total_bytes: number; count: number; last_success_at: number }>('/backups/usage'),
     ])
     backups.value = list.items ?? []
     total.value = list.total
@@ -189,8 +189,10 @@ onBeforeUnmount(() => {
       <div class="stat-value">{{ formatBytes(usage.total_bytes) }}</div>
     </div>
     <div class="stat">
-      <div class="stat-label">{{ t('common.never') }}</div>
-      <div class="stat-value" style="font-size: 15px">{{ backups.length ? formatRelative(backups[0].created_at) : '—' }}</div>
+      <div class="stat-label">{{ t('backups.lastSuccess') }}</div>
+      <div class="stat-value" style="font-size: 15px">
+        {{ usage.last_success_at ? formatRelative(usage.last_success_at) : t('common.never') }}
+      </div>
     </div>
   </div>
 

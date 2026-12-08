@@ -21,6 +21,27 @@ const emit = defineEmits<{ edit: []; delete: []; changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+
+function scheduleLabel(value: Device): string {
+  const time = value.backup_schedule || '—'
+  if (value.backup_frequency === 'weekly') {
+    const key = value.backup_weekday >= 1 && value.backup_weekday <= 7
+      ? WEEKDAY_KEYS[value.backup_weekday - 1]
+      : null
+    const day = key ? t(`devices.weekdaysShort.${key}`) : t('devices.backupWeekdayInherit')
+    return `${t('devices.backupFrequencyWeekly')} (${day}), ${time}`
+  }
+  if (value.backup_frequency === 'monthly') {
+    const day = value.backup_monthday > 0 ? value.backup_monthday : t('devices.backupMonthdayInherit')
+    return `${t('devices.backupFrequencyMonthly')} (${day}), ${time}`
+  }
+  if (value.backup_frequency === 'daily') {
+    return `${t('devices.backupFrequencyDaily')}, ${time}`
+  }
+  return `${t('devices.backupFrequencyInherit')}, ${time}`
+}
+
 const snmpVersion = ref('')
 const community = ref('public')
 const storedVersion = ref('')
@@ -297,7 +318,7 @@ onMounted(() => {
             <dt>{{ t('devices.interfaceInterval') }}</dt><dd>{{ device.interface_interval }} s</dd>
             <dt>{{ t('devices.logInterval') }}</dt><dd>{{ device.log_interval }} s</dd>
             <dt>{{ t('devices.updateCheckInterval') }}</dt><dd>{{ device.update_check_interval }} s · {{ device.update_check_time }}</dd>
-            <dt>{{ t('devices.backupSchedule') }}</dt><dd>{{ device.backup_schedule }} · {{ device.backup_retention_days }} d</dd>
+            <dt>{{ t('devices.backupSchedule') }}</dt><dd>{{ scheduleLabel(device) }} · {{ device.backup_retention_days }} d</dd>
             <dt>{{ t('devices.monitorInterfaces') }}</dt><dd>{{ device.monitor_interfaces.length ? device.monitor_interfaces.join(', ') : '—' }}</dd>
             <dt>{{ t('devices.checkTargets') }}</dt><dd>{{ device.check_targets.length ? device.check_targets.join(', ') : '—' }}</dd>
           </div>

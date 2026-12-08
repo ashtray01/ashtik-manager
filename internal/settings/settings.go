@@ -46,8 +46,11 @@ const (
 	DefaultWeekdays      = "updates.allowed_weekdays"
 	VerifyTimeoutMinutes = "updates.verify_timeout_minutes"
 
-	BackupRetentionDays   = "backups.default_retention_days"
-	BackupKeepLastSuccess = "backups.keep_last_successful"
+	BackupRetentionDays     = "backups.default_retention_days"
+	BackupKeepLastSuccess   = "backups.keep_last_successful"
+	BackupScheduleFrequency = "backups.schedule_frequency"
+	BackupScheduleWeekday   = "backups.schedule_weekday"
+	BackupScheduleMonthday  = "backups.schedule_monthday"
 
 	NotificationRetentionDays  = "notifications.retention_days"
 	AllowPrivateWebhookTargets = "notifications.allow_private_webhooks"
@@ -87,8 +90,11 @@ var defaults = map[string]string{
 	DefaultWeekdays:      "1,2,3,4,5,6,7",
 	VerifyTimeoutMinutes: "10",
 
-	BackupRetentionDays:   "30",
-	BackupKeepLastSuccess: "3",
+	BackupRetentionDays:     "30",
+	BackupKeepLastSuccess:   "3",
+	BackupScheduleFrequency: "daily",
+	BackupScheduleWeekday:   "1",
+	BackupScheduleMonthday:  "1",
 
 	NotificationRetentionDays:  "90",
 	AllowPrivateWebhookTargets: "false",
@@ -313,6 +319,16 @@ func Validate(key, value string) error {
 		return isInt(1, 3650)
 	case BackupKeepLastSuccess:
 		return isInt(0, 100)
+	case BackupScheduleFrequency:
+		switch value {
+		case "daily", "weekly", "monthly":
+		default:
+			return fmt.Errorf("%s must be daily, weekly or monthly", key)
+		}
+	case BackupScheduleWeekday:
+		return isInt(1, 7)
+	case BackupScheduleMonthday:
+		return isInt(1, 31)
 	case NotificationRetentionDays:
 		return isInt(1, 3650)
 	case JobRetentionDays, AuditRetentionDays:
