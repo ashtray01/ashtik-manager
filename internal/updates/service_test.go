@@ -320,7 +320,7 @@ func TestManualInstallRefusedWhenAvailableVersionChanged(t *testing.T) {
 }
 
 // The preflight must stop before touching the device when free space is short.
-func TestInstallRefusedOnLowDiskSpace(t *testing.T) {
+func TestLowDiskWarnsAndStillRequiresBackup(t *testing.T) {
 	m := mock.HealthyDevice().SetOutput(routeros.CmdUpdatePrint, mock.UpdateAvailable)
 	h := newHarness(t, m)
 	d := h.addDevice(nil)
@@ -330,8 +330,8 @@ func TestInstallRefusedOnLowDiskSpace(t *testing.T) {
    free-memory: 786432000
   total-memory: 1073741824
        cpu-load: 7
- free-hdd-space: 1048576
-total-hdd-space: 134217728
+ free-hdd-space: 942080
+total-hdd-space: 16777216
      architecture-name: arm64
         board-name: RB5009UG+S+
    version: 7.16.2
@@ -343,15 +343,19 @@ total-hdd-space: 134217728
 			"target_version": "7.16.4", "installed_version": "7.16.2 (stable)", "manual": true,
 		},
 	})
-	if job.Status == jobs.StatusCompleted {
-		t.Fatal("install completed with 1 MiB free")
-	}
-	if !strings.Contains(job.Error, "not enough free disk space") {
+	// The harness deliberately has no backup service. The job must reach
+	// the mandatory backup gate even when flash space is low.
+	if job.Status != jobs.StatusFailed || !strings.Contains(job.Error, "backup service unavailable") {
 		t.Fatalf("install failed for the wrong reason: %q", job.Error)
+	}
+	var warnings int
+	if err := h.db.QueryRow(`SELECT count(*) FROM job_events
+		WHERE job_id=? AND level='warning' AND message LIKE '%942080 bytes%'`, job.ID).Scan(&warnings); err != nil || warnings != 1 {
+		t.Fatalf("low disk warnings = %d, err = %v", warnings, err)
 	}
 	for _, cmd := range m.Executed() {
 		if cmd == routeros.CmdUpdateInstall || cmd == routeros.CmdReboot {
-			t.Fatalf("install/reboot was sent despite low disk space: %q", cmd)
+			t.Fatalf("install/reboot was sent without a backup: %q", cmd)
 		}
 	}
 }

@@ -94,8 +94,10 @@ func (s *Service) handleInstall(ctx context.Context, r *jobs.Runner) (err error)
 	if err := ValidateUpgradePolicy(state.InstalledVersion, state.LatestVersion, d.Channel, state.Channel); err != nil {
 		return err
 	}
-	if err := checkFreeSpace(res); err != nil {
-		return err
+	// Flash capacity alone cannot predict whether the native updater can
+	// stage packages in RAM. Leave the storage decision to RouterOS.
+	if res.TotalDisk > 0 && res.FreeDisk >= 0 && res.FreeDisk < max(int64(8<<20), res.TotalDisk/20) {
+		r.Log(ctx, "warning", fmt.Sprintf("low free disk space (%d bytes). RouterOS will check available storage during installation", res.FreeDisk))
 	}
 	if err := s.checkDependencies(ctx, r, d); err != nil {
 		return err
@@ -585,20 +587,6 @@ func (s *Service) verifyTargets(ctx context.Context, r *jobs.Runner, d devices.D
 		if err != nil || loss > 0 {
 			return fmt.Errorf("control target %s is unreachable; update postponed", target)
 		}
-	}
-	return nil
-}
-
-func checkFreeSpace(res routeros.ResourceInfo) error {
-	if res.TotalDisk <= 0 || res.FreeDisk <= 0 {
-		return nil
-	}
-	min := int64(8 << 20)
-	if res.TotalDisk/20 > min {
-		min = res.TotalDisk / 20
-	}
-	if res.FreeDisk < min {
-		return fmt.Errorf("not enough free disk space: %d bytes free, need at least %d", res.FreeDisk, min)
 	}
 	return nil
 }

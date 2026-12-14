@@ -82,7 +82,7 @@ tests named in the tables above.
 | Missing parameter | yes | counter-less interface fixture, health parsing |
 | Update available / not available | yes | `TestClientUpdateAvailable`, `TestCheckRecordsNewVersionAndNotifiesOnce`, `TestCheckClearsCandidateWhenUpToDate` |
 | Installed version newer than long-term | yes | `TestDowngradeDetection`, `TestCompareVersions`, `TestCheckNeverDowngradesNewerInstalledVersion` |
-| Not enough free space | yes | `TestInstallRefusedOnLowDiskSpace` drives the preflight with a fake resource response and checks nothing is sent |
+| Low flash space | yes | `TestLowDiskWarnsAndStillRequiresBackup` verifies that 942080 free bytes trigger a warning and the mandatory backup still gates installation |
 | Backup failure | yes | `TestCreateRecordsFailureWithoutLosingTheDevice`, `TestCreateDownloadsBothFilesAndRecordsMetadata` |
 | Connection lost during an update | yes | `TestCheckForUpdatesTimeout`, `TestNeedsAttentionParksTheJob`, recovery tests |
 | Successful installation | no | needs hardware; the send/verify sequence around it is covered |
