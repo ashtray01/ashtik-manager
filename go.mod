@@ -1,13 +1,13 @@
 module github.com/ashtik/ashtik-manager
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/pkg/sftp v1.13.13
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/term v0.48.0
 	modernc.org/sqlite v1.63.0
 )
