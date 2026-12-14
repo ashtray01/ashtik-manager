@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw, Download, ArrowUpCircle, Clock, ShieldAlert } from '@lucide/vue'
 import BaseModal from '@/components/BaseModal.vue'
@@ -46,6 +46,9 @@ async function load() {
 }
 
 onMounted(load)
+watch(() => props.initial, (current) => {
+  if (current) update.value = current
+})
 
 async function checkNow() {
   try {

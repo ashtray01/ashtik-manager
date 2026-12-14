@@ -198,7 +198,7 @@ onMounted(() => {
     delete query.add
     void router.replace({ query })
   }
-  for (const topic of ['status', 'notification', 'job']) {
+  for (const topic of ['status', 'notification', 'job', 'update']) {
     unsubscribers.push(
       realtime.on(topic, () => {
         window.clearTimeout(reloadTimer)

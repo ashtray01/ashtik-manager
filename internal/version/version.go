@@ -5,7 +5,7 @@ import "runtime"
 
 // These values are overridden at build time via -ldflags.
 var (
-	Version   = "1.1.4"
+	Version   = "1.1.5"
 	Commit    = "dev"
 	BuildDate = "unknown"
 )

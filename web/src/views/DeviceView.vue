@@ -198,6 +198,9 @@ onMounted(() => {
         statusTimer = window.setTimeout(() => void load(true), 1200)
       }
     }),
+    realtime.on('update', (data) => {
+      if ((data as { device_id?: string })?.device_id === deviceID.value) void load(true)
+    }),
     realtime.on('_open', () => void load(true)),
   )
 })

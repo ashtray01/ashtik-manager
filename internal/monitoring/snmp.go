@@ -255,6 +255,13 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 	if err := p.deps.Store.InsertDevice(ctx, d.ID, sample); err != nil {
 		return err
 	}
+	// Keep the optional vendor OID separate: SNMPv1 rejects an entire
+	// request if even one OID is unsupported. Never fail metrics on this read.
+	if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > 3*time.Second {
+		if raw, err := args("snmpget", []string{"-Oqv"}, routerOSVersionOID); err == nil {
+			p.recordSNMPVersion(ctx, d.ID, raw)
+		}
+	}
 	snap := Snapshot{DeviceID: d.ID, TS: sample.TS, Source: "SNMP v" + version, CPULoad: sample.CPULoad, RAMTotal: sample.RAMTotal, RAMUsed: sample.RAMUsed, DiskTotal: sample.DiskTotal, DiskUsed: sample.DiskUsed, Uptime: sample.Uptime, RxBps: sample.RxBps, TxBps: sample.TxBps,
 		PingRTT: sample.PingRTT, PingLoss: sample.PingLoss}
 	p.deps.Cache.Set(snap)

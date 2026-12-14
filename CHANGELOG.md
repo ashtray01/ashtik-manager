@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-14
+
+- Synchronize RouterOS versions during SNMP polls and remove obsolete update offers after manual upgrades.
+
 ## [1.1.4] - 2026-12-14
 
 - Warn about low flash space during RouterOS preflight and let the native updater determine storage availability. A successful backup is still required.
