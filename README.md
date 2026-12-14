@@ -11,7 +11,7 @@ It is built for a real infrastructure of roughly ten to a few dozen routers: one
 Go binary, one SQLite file, one container. No Redis, no RabbitMQ, no external
 database, no cloud service in the loop.
 
-**Release v1.1.1** · Go · Vue · SQLite · MIT
+**Release v1.1.2** · Go · Vue · SQLite · MIT
 
 [Quick start](#quick-start) · [Screenshots](#screenshots) · [Recovery guide](docs/disaster-recovery.md)
 
@@ -36,9 +36,9 @@ Captured from AshTik Manager with demo data. IP addresses and serial numbers are
   CPU architecture and load, RAM, storage, uptime, RouterOS and RouterBOOT
   versions, installed packages, health sensors (temperature, voltage, fans) when
   the hardware exposes them.
-- Optional SNMP v1, v2c and v3 polling every minute. SSH polling defaults to
-  30 seconds while viewing a device without working SNMP and slows to roughly
-  30 minutes in the background. Metric history defaults to 30 days.
+- SNMP v1, v2c and v3 polling runs every 30 seconds. When SNMP is unavailable,
+  monitoring reuses an SSH connection. Traffic history covers every port. Only
+  selected ports contribute to totals. Metric history defaults to 30 days.
 - Optional ICMP reachability next to SSH, so a router that blocks ping is still
   reported online. Latency is measured from the host that runs AshTik: with ICMP
   echo, and when ICMP is unavailable in the container or echo requests are

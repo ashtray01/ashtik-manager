@@ -48,7 +48,7 @@ func (s *Service) handleInstall(ctx context.Context, r *jobs.Runner) (err error)
 		if cerr != nil {
 			return cerr
 		}
-		if cand == nil || cand.Version != target {
+		if cand == nil || !versionsEqual(cand.Version, target) {
 			return fmt.Errorf("%w: the update candidate changed; run a new check", jobs.ErrSkipped)
 		}
 		ready := InstallReadyAt(d, cand.FirstSeenAt, now)
@@ -85,10 +85,10 @@ func (s *Service) handleInstall(ctx context.Context, r *jobs.Runner) (err error)
 	}
 	cleanup()
 
-	if state.InstalledVersion != installed {
+	if !versionsEqual(state.InstalledVersion, installed) {
 		return fmt.Errorf("installed version changed from %s to %s since the check; a new update check is required", installed, state.InstalledVersion)
 	}
-	if state.LatestVersion != target {
+	if !versionsEqual(state.LatestVersion, target) {
 		return fmt.Errorf("available version changed from %s to %s since the check; the delay must be recalculated", target, state.LatestVersion)
 	}
 	if err := ValidateUpgradePolicy(state.InstalledVersion, state.LatestVersion, d.Channel, state.Channel); err != nil {
@@ -128,7 +128,7 @@ func (s *Service) handleInstall(ctx context.Context, r *jobs.Runner) (err error)
 		cleanup2()
 		return err
 	}
-	if state2.InstalledVersion != state.InstalledVersion || state2.LatestVersion != target {
+	if !versionsEqual(state2.InstalledVersion, state.InstalledVersion) || !versionsEqual(state2.LatestVersion, target) {
 		cleanup2()
 		return fmt.Errorf("version changed between preflight and installation; the update was not started")
 	}

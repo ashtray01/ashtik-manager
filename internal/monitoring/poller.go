@@ -39,6 +39,7 @@ type Deps struct {
 }
 
 type deviceSchedule struct {
+	session         devices.MonitorSession
 	initialized     bool
 	nextFull        time.Time
 	nextCheck       time.Time
@@ -47,7 +48,6 @@ type deviceSchedule struct {
 	lastSNMP        time.Time
 	nextSNMP        time.Time
 	activeUntil     time.Time
-	lastIface       time.Time
 	lastInfo        time.Time
 	lastLog         time.Time
 }
@@ -111,6 +111,11 @@ func (p *Poller) Stop() {
 		p.cancel()
 	}
 	p.wg.Wait()
+	p.schedMu.Lock()
+	defer p.schedMu.Unlock()
+	for _, s := range p.sched {
+		s.session.Close()
+	}
 }
 
 // ICMPAvailable reports whether latency measurement is possible.
@@ -126,8 +131,12 @@ func (p *Poller) Forget(deviceID string) {
 	p.traffic.Forget(deviceID)
 	p.traffic.Forget("snmp:" + deviceID)
 	p.schedMu.Lock()
+	s := p.sched[deviceID]
 	delete(p.sched, deviceID)
 	p.schedMu.Unlock()
+	if s != nil {
+		s.session.Close()
+	}
 	p.deps.Logs.Clear(deviceID)
 	p.deps.Cache.Delete(deviceID)
 }
@@ -162,21 +171,22 @@ func (p *Poller) loop() {
 }
 
 func (p *Poller) schedule(ctx context.Context, d devices.Device, now time.Time) {
-	if !d.MonitoringEnabled {
+	s := p.scheduleFor(d.ID)
+	if !d.MonitoringEnabled || d.HostKey == "" || d.HostKeyChangedAt != 0 || d.Status == devices.StatusUpdating || d.Status == devices.StatusRebooting {
+		if p.tryLock("poll:" + d.ID) {
+			s.session.Close()
+			p.unlock("poll:" + d.ID)
+		}
 		return
 	}
-	if d.HostKey == "" || d.HostKeyChangedAt != 0 {
-		return // operations are blocked until the admin approves the key
-	}
-	if d.Status == devices.StatusUpdating || d.Status == devices.StatusRebooting {
-		return // regular polling is paused during maintenance
-	}
-
-	s := p.scheduleFor(d.ID)
 	s.init(p, d, now)
 	p.scheduleSNMP(ctx, d, now)
 
 	p.schedMu.Lock()
+	if p.deps.Keyring != nil && (s.snmpState == "" || s.snmpState == "pending" || s.snmpState == "polling" || s.snmpState == "ok") {
+		p.schedMu.Unlock()
+		return
+	}
 	nextFull := s.nextFull
 	nextCheck := s.nextCheck
 	p.schedMu.Unlock()
@@ -203,7 +213,7 @@ func (p *Poller) schedule(ctx context.Context, d devices.Device, now time.Time) 
 		if p.tryLock("poll:" + d.ID) {
 			if p.tryAcquire() {
 				interval := time.Duration(d.PollInterval) * time.Second
-				next := now.Add(interval + jitter(interval))
+				next := nextSample(nextFull, now, interval)
 				p.setNextFull(d.ID, next)
 				_ = p.deps.Devices.SetNextPoll(ctx, d.ID, next.Unix())
 				dcopy := d
@@ -296,14 +306,6 @@ func (p *Poller) touchInfo(id string) {
 	}
 }
 
-func (p *Poller) touchIface(id string) {
-	p.schedMu.Lock()
-	defer p.schedMu.Unlock()
-	if s, ok := p.sched[id]; ok {
-		s.lastIface = time.Now()
-	}
-}
-
 func (p *Poller) touchLog(id string) {
 	p.schedMu.Lock()
 	defer p.schedMu.Unlock()
@@ -312,14 +314,14 @@ func (p *Poller) touchLog(id string) {
 	}
 }
 
-func (p *Poller) lastTimes(id string) (iface, info, logAt time.Time) {
+func (p *Poller) lastTimes(id string) (info, logAt time.Time) {
 	p.schedMu.Lock()
 	defer p.schedMu.Unlock()
 	s := p.sched[id]
 	if s == nil {
 		return
 	}
-	return s.lastIface, s.lastInfo, s.lastLog
+	return s.lastInfo, s.lastLog
 }
 
 func (p *Poller) tryAcquire() bool {
@@ -370,6 +372,15 @@ func (p *Poller) PollNow(ctx context.Context, deviceID string) error {
 	if err := p.deps.Devices.EnsureOperable(d); err != nil {
 		return err
 	}
+	if p.deps.Keyring != nil {
+		state, _ := p.SNMPStatus(deviceID)
+		if state != "disabled" && state != "error" {
+			if state != "polling" {
+				p.RetrySNMP(deviceID)
+			}
+			return nil
+		}
+	}
 	if !p.tryLock("poll:" + deviceID) {
 		return fmt.Errorf("a poll is already running for this device")
 	}
@@ -384,23 +395,24 @@ func (p *Poller) PollNow(ctx context.Context, deviceID string) error {
 }
 
 // pollDevice performs one full poll and updates all state.
-func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
+func (p *Poller) pollDevice(ctx context.Context, d devices.Device) (pollErr error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 
-	client, cleanup, err := p.deps.Devices.Dial(ctx, d.ID)
+	session := &p.scheduleFor(d.ID).session
+	client, cleanup, err := p.deps.Devices.Monitor(ctx, d.ID, session)
 	if err != nil {
 		return p.handleFailure(ctx, d, err)
 	}
-	defer cleanup()
+	defer func() { cleanup(pollErr != nil) }()
 
 	now := time.Now()
-	ifaceAt, infoAt, logAt := p.lastTimes(d.ID)
+	infoAt, logAt := p.lastTimes(d.ID)
 	infoInterval := time.Duration(d.InfoInterval) * time.Second
-	ifaceInterval := time.Duration(d.InterfaceInterval) * time.Second
+
 	logInterval := time.Duration(d.LogInterval) * time.Second
 	infoDue := infoAt.IsZero() || now.Sub(infoAt) >= infoInterval
-	ifaceDue := ifaceAt.IsZero() || now.Sub(ifaceAt) >= ifaceInterval || len(d.MonitorInterfaces) > 0
+
 	logDue := logAt.IsZero() || now.Sub(logAt) >= logInterval
 
 	var stored devices.Info
@@ -424,7 +436,7 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 	// Interfaces and traffic
 	var rates []InterfaceSample
 	var ifaces []routeros.Interface
-	if ifaceDue {
+	{
 		ifaces, err = client.Interfaces(ctx)
 		if err != nil {
 			p.deps.Logger.Warn("interface poll failed", "device", d.ID, "error", err)
@@ -441,19 +453,17 @@ func (p *Poller) pollDevice(ctx context.Context, d devices.Device) error {
 			for _, name := range d.MonitorInterfaces {
 				selected[name] = true
 			}
-			samples := make([]InterfaceSample, 0, len(allSamples))
-			for _, s := range allSamples {
-				if selected[s.Name] {
-					samples = append(samples, s)
+			for _, sample := range allSamples {
+				if selected[sample.Name] {
+					rates = append(rates, sample)
 				}
 			}
-			if len(samples) > 0 {
-				if err := p.deps.Store.InsertInterfaces(ctx, d.ID, samples); err != nil {
+			if len(allSamples) > 0 {
+				if err := p.deps.Store.InsertInterfaces(ctx, d.ID, allSamples); err != nil {
 					p.deps.Logger.Warn("store interface metrics", "device", d.ID, "error", err)
 				}
 			}
-			rates = samples
-			p.touchIface(d.ID)
+
 		}
 	}
 
@@ -646,28 +656,23 @@ func (p *Poller) handleFailure(ctx context.Context, d devices.Device, err error)
 	return err
 }
 
-// nextPollInterval returns the SSH poll interval. SNMP already reads the
-// fast-changing metrics every minute, so a device with working SNMP only needs
-// a slower SSH poll for the data SNMP cannot provide. Without SNMP the
-// administrator's poll interval is used as configured.
-func nextPollInterval(configured time.Duration, snmpPrimary bool) time.Duration {
-	if configured <= 0 {
-		configured = 30 * time.Second
+// Keep the cadence independent of command duration. Skip missed slots.
+func nextSample(due, now time.Time, interval time.Duration) time.Time {
+	if interval <= 0 {
+		interval = 30 * time.Second
 	}
-	if snmpPrimary && configured < 30*time.Minute {
-		return 30 * time.Minute
+	if due.IsZero() || now.Sub(due) >= interval {
+		return now.Add(interval)
 	}
-	return configured
+	return due.Add(interval)
 }
 
 func (p *Poller) rescheduleAfterPoll(d devices.Device, err error) {
+	if err == nil {
+		return
+	}
 	interval := time.Duration(d.PollInterval) * time.Second
-	s := p.scheduleFor(d.ID)
-	p.schedMu.Lock()
-	snmpPrimary := time.Since(s.lastSNMP) < 90*time.Second
-	p.schedMu.Unlock()
-	interval = nextPollInterval(interval, snmpPrimary)
-	next := time.Now().Add(interval + jitter(interval))
+	next := time.Now().Add(interval)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		// Backoff after repeated failures, capped at 5 minutes.
 		var failures int

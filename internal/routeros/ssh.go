@@ -27,6 +27,7 @@ type SSHTransport struct {
 
 	mu          sync.Mutex
 	client      *ssh.Client
+	socket      net.Conn
 	fingerprint string
 	hostKeyText string
 	remoteAddr  string
@@ -147,6 +148,7 @@ func (s *SSHTransport) connectLocked(ctx context.Context) error {
 	}
 
 	_ = rawConn.SetDeadline(time.Time{})
+	s.socket = rawConn
 	s.client = ssh.NewClient(clientConn, chans, reqs)
 	if s.fingerprint == "" && observed != nil {
 		s.fingerprint = ssh.FingerprintSHA256(observed)
@@ -232,7 +234,14 @@ func (s *SSHTransport) execLocked(ctx context.Context, command string, timeout t
 	if timeout <= 0 {
 		timeout = time.Duration(s.cfg.CommandTimeout) * time.Second
 	}
+	// A half-open persistent connection can block even before session.Run.
+	deadline := time.Now().Add(timeout)
+	if limit, ok := ctx.Deadline(); ok && limit.Before(deadline) {
+		deadline = limit
+	}
+	_ = s.socket.SetDeadline(deadline)
 	session, err := s.client.NewSession()
+	_ = s.socket.SetDeadline(time.Time{})
 	if err != nil {
 		s.resetLocked()
 		return "", classifyNetworkError("new-session", err)

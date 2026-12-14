@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
 import MetricChart from '@/components/MetricChart.vue'
@@ -23,35 +23,52 @@ function points(key: keyof InterfacePoint): Array<[number, number | null]> {
   return list.map((p) => [p.ts * 1000, p[key] === null || p[key] === undefined ? null : Number(p[key])])
 }
 
-const hasHistory = computed(() => Boolean(selected.value && series.value?.interfaces?.[selected.value]?.length))
+const hasHistory = computed(() => points('rx_bps').some(([, value]) => value !== null))
 
 // Keep the X axis on the requested range: a sparse series must not shrink it.
 const axisFrom = computed(() => (series.value?.from ?? 0) * 1000)
 const axisTo = computed(() => (series.value?.to ?? 0) * 1000)
 
+let requestID = 0
 async function load() {
+  const id = ++requestID
+  if (!selected.value) {
+    series.value = null
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
     // The endpoint wraps the series with the list of interfaces that have
     // stored history.
     const data = await api<{ series: MetricSeries }>(
-      `/devices/${props.deviceID}/metrics?range=${range.value}`,
+      `/devices/${props.deviceID}/metrics?range=${range.value}&interface=${encodeURIComponent(selected.value)}`,
     )
+    if (id !== requestID) return
     series.value = data.series ?? null
     error.value = ''
   } catch (err) {
-    error.value = errorMessage(err)
+    if (id === requestID) error.value = errorMessage(err)
   } finally {
-    loading.value = false
+    if (id === requestID) loading.value = false
   }
 }
 
-onMounted(load)
-watch(range, load)
-watch(
-  () => props.deviceID,
-  () => void load(),
-)
+let timer: number | undefined
+onMounted(() => {
+  void load()
+  timer = window.setInterval(() => {
+    if (!loading.value && document.visibilityState === 'visible') void load()
+  }, 30_000)
+})
+onBeforeUnmount(() => window.clearInterval(timer))
+watch(() => props.interfaces, (list) => {
+  if (!list.some((item) => item.name === selected.value)) selected.value = list[0]?.name ?? ''
+})
+watch([range, selected, () => props.deviceID], () => {
+  series.value = null
+  void load()
+})
 </script>
 
 <template>

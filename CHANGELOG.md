@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-14
+
+- Compare parsed RouterOS versions during installation checks, including channel suffixes.
+- Poll SNMP every 30 seconds. Keep SSH available for management and reuse monitoring connections on devices without working SNMP.
+- Store traffic history for each port. Only selected ports contribute to totals.
+- Refresh the selected port chart automatically and preserve real gaps in measurements.
+- Show a neutral queue pause message for automatic stops.
+
 ## [1.1.1] - 2026-12-08
 
 ### Fixed

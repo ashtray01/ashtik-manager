@@ -301,7 +301,7 @@ func TestManualInstallRefusedWhenAvailableVersionChanged(t *testing.T) {
 	job := h.runJob(jobs.NewJob{
 		Type: jobs.TypeInstallRouterOS, DeviceID: d.ID, Initiator: "admin",
 		Payload: map[string]any{
-			"target_version": "7.16.4", "installed_version": "7.16.2", "manual": true,
+			"target_version": "7.16.4", "installed_version": "7.16.2 (stable)", "manual": true,
 		},
 	})
 	if job.Status == jobs.StatusCompleted {
@@ -340,7 +340,7 @@ total-hdd-space: 134217728
 	job := h.runJob(jobs.NewJob{
 		Type: jobs.TypeInstallRouterOS, DeviceID: d.ID, Initiator: "admin",
 		Payload: map[string]any{
-			"target_version": "7.16.4", "installed_version": "7.16.2", "manual": true,
+			"target_version": "7.16.4", "installed_version": "7.16.2 (stable)", "manual": true,
 		},
 	})
 	if job.Status == jobs.StatusCompleted {

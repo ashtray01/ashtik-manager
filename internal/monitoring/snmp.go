@@ -2,6 +2,8 @@ package monitoring
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"github.com/ashtik/ashtik-manager/internal/routeros"
 	"math"
@@ -49,32 +51,24 @@ func (p *Poller) scheduleSNMP(ctx context.Context, d devices.Device, now time.Ti
 	}
 	s := p.scheduleFor(d.ID)
 	p.schedMu.Lock()
-	due := !now.Before(s.nextSNMP)
+	due := s.snmpState != "disabled" && !now.Before(s.nextSNMP)
 	p.schedMu.Unlock()
 	if !due || !p.tryAcquire() {
 		return
 	}
-	if !p.tryLock("snmp:" + d.ID) {
+	if !p.tryLock("poll:" + d.ID) {
 		p.release()
 		return
 	}
 	p.schedMu.Lock()
-	s.nextSNMP = now.Add(time.Minute)
+	s.nextSNMP = nextSample(s.nextSNMP, now, 30*time.Second)
+	s.snmpState = "polling"
 	p.schedMu.Unlock()
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
 		defer p.release()
-		defer p.unlock("snmp:" + d.ID)
-		var enc []byte
-		var version string
-		err := p.deps.Store.db.QueryRowContext(ctx, "SELECT version,config_enc FROM device_snmp WHERE device_id=?", d.ID).Scan(&version, &enc)
-		if err != nil {
-			return
-		}
-		p.schedMu.Lock()
-		s.snmpState = "polling"
-		p.schedMu.Unlock()
+		defer p.unlock("poll:" + d.ID)
 		state := "error"
 		defer func() {
 			p.schedMu.Lock()
@@ -83,6 +77,16 @@ func (p *Poller) scheduleSNMP(ctx context.Context, d devices.Device, now time.Ti
 				s.snmpState = state
 			}
 		}()
+		var enc []byte
+		var version string
+		err := p.deps.Store.db.QueryRowContext(ctx, "SELECT version,config_enc FROM device_snmp WHERE device_id=?", d.ID).Scan(&version, &enc)
+		if errors.Is(err, sql.ErrNoRows) {
+			state = "disabled"
+			return
+		}
+		if err != nil {
+			return
+		}
 		config, err := p.deps.Keyring.Decrypt(enc)
 		if err != nil {
 			p.deps.Logger.Warn("cannot decrypt SNMP credentials", "device", d.ID)
@@ -101,12 +105,17 @@ func (p *Poller) scheduleSNMP(ctx context.Context, d devices.Device, now time.Ti
 		if err := p.pollSNMP(ctx, d, dir, version); err != nil {
 			p.deps.Logger.Warn("SNMP metrics unavailable", "device", d.ID, "error", err)
 			p.schedMu.Lock()
-			if !s.lastSNMP.IsZero() && time.Now().Before(s.activeUntil) {
+			if !s.lastSNMP.IsZero() {
 				s.nextFull = time.Now()
 			}
 			s.lastSNMP = time.Time{}
 			p.schedMu.Unlock()
 		} else {
+			s.session.Close()
+			if err := p.deps.Devices.MarkPollSuccess(ctx, d.ID, time.Now().Unix()); err != nil {
+				p.deps.Logger.Warn("mark SNMP success", "device", d.ID, "error", err)
+			}
+			p.transition(ctx, d, devices.StatusOnline, "snmp_ok")
 			p.schedMu.Lock()
 			s.lastSNMP = time.Now()
 			if s.snmpState == "polling" {
@@ -132,7 +141,11 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 		return strings.TrimSpace(string(raw)), err
 	}
 	walk := func(oid string) map[string]string {
-		out, _ := args("snmpwalk", []string{"-On", "-OQ", "-Ot", "-Oe"}, oid)
+		tool := "snmpwalk"
+		if version != "1" {
+			tool = "snmpbulkwalk"
+		}
+		out, _ := args(tool, []string{"-On", "-OQ", "-Ot", "-Oe"}, oid)
 		rows := make(map[string]string)
 		for _, line := range strings.Split(out, "\n") {
 			key, value, ok := strings.Cut(line, " = ")
@@ -143,11 +156,12 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 		return rows
 	}
 	sample := DeviceSample{TS: time.Now().Unix()}
-	// Latency is independent of the metric source, so it is measured here too:
-	// an SNMP device would otherwise only get a ping sample on the slow SSH
-	// poll and the latency charts would stay empty. Measure it before the
-	// snmpwalk calls consume the poll deadline.
-	sample.PingRTT, sample.PingLoss = p.measureLatency(ctx, d)
+	// Avoid opening a TCP connection to the SSH port on SNMP devices.
+	if p.deps.Pinger != nil && p.deps.Pinger.Available() {
+		if rtt, loss, err := p.deps.Pinger.Ping(ctx, d.Host, 3); err == nil {
+			sample.PingRTT, sample.PingLoss = rtt, &loss
+		}
+	}
 	var sum, count float64
 	for _, v := range walk(".1.3.6.1.2.1.25.3.3.1.2") {
 		n, err := strconv.ParseInt(v, 10, 64)
@@ -187,8 +201,9 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 	if sample.CPULoad == nil && sample.RAMUsed == nil && sample.Uptime == nil {
 		return fmt.Errorf("no supported readings")
 	}
-	if len(d.MonitorInterfaces) > 0 {
+	{
 		names := walk(".1.3.6.1.2.1.2.2.1.2")
+		running := walk(".1.3.6.1.2.1.2.2.1.8")
 		rxOID, txOID := ".1.3.6.1.2.1.31.1.1.1.6", ".1.3.6.1.2.1.31.1.1.1.10"
 		if version == "1" {
 			rxOID, txOID = ".1.3.6.1.2.1.2.2.1.10", ".1.3.6.1.2.1.2.2.1.16"
@@ -196,13 +211,23 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 		rx, tx := walk(rxOID), walk(txOID)
 		var ifaces []routeros.Interface
 		for idx, name := range names {
-			if !slices.Contains(d.MonitorInterfaces, name) {
+			if name == "" {
 				continue
 			}
 			in, e1 := strconv.ParseInt(rx[idx], 10, 64)
 			out, e2 := strconv.ParseInt(tx[idx], 10, 64)
 			if e1 == nil && e2 == nil {
 				ifaces = append(ifaces, routeros.Interface{Name: name, RxBytes: &in, TxBytes: &out})
+				// Merge counters without erasing metadata learned during inventory.
+				if status := running[idx]; status != "" {
+					_, err := p.deps.Store.db.ExecContext(ctx, `INSERT INTO device_interfaces
+ (device_id,name,running,rx_bytes,tx_bytes,first_seen,last_seen)
+ VALUES(?,?,?,?,?,?,?) ON CONFLICT(device_id,name) DO UPDATE SET
+ running=excluded.running,rx_bytes=excluded.rx_bytes,tx_bytes=excluded.tx_bytes,last_seen=excluded.last_seen`, d.ID, name, status == "1", in, out, sample.TS, sample.TS)
+					if err != nil {
+						return err
+					}
+				}
 			}
 		}
 		var uptime int64
@@ -214,11 +239,14 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 		for i := range rates {
 			rates[i].TxPps = nil
 			rates[i].RxPps = nil
+			if !slices.Contains(d.MonitorInterfaces, rates[i].Name) {
+				continue
+			}
+			sample.RxBps, sample.TxBps = &in, &out
 			in += *rates[i].RxBps
 			out += *rates[i].TxBps
 		}
 		if len(rates) > 0 {
-			sample.RxBps, sample.TxBps = &in, &out
 			if err := p.deps.Store.InsertInterfaces(ctx, d.ID, rates); err != nil {
 				return err
 			}
@@ -229,12 +257,6 @@ func (p *Poller) pollSNMP(ctx context.Context, d devices.Device, dir, version st
 	}
 	snap := Snapshot{DeviceID: d.ID, TS: sample.TS, Source: "SNMP v" + version, CPULoad: sample.CPULoad, RAMTotal: sample.RAMTotal, RAMUsed: sample.RAMUsed, DiskTotal: sample.DiskTotal, DiskUsed: sample.DiskUsed, Uptime: sample.Uptime, RxBps: sample.RxBps, TxBps: sample.TxBps,
 		PingRTT: sample.PingRTT, PingLoss: sample.PingLoss}
-	if last, ok := p.deps.Cache.Get(d.ID); ok {
-		snap.Temperature = last.Temperature
-		if snap.PingRTT == nil {
-			snap.PingRTT, snap.PingLoss = last.PingRTT, last.PingLoss
-		}
-	}
 	p.deps.Cache.Set(snap)
 	p.deps.Events.Publish(events.TopicMetrics, snap)
 	return nil

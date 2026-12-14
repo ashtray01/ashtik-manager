@@ -242,3 +242,27 @@ func TestTrafficTrackerIgnoresResetsAndGaps(t *testing.T) {
 		t.Fatalf("normal sample missing: %+v", samples)
 	}
 }
+
+type countingTransport struct {
+	routeros.Transport
+	closes int
+}
+
+func (t *countingTransport) Close() error { t.closes++; return t.Transport.Close() }
+
+func TestMonitorSessionLifetime(t *testing.T) {
+	transport := &countingTransport{Transport: mock.HealthyDevice()}
+	_, p, _, _, d := testSetup(t, transport, nil)
+	for range 2 {
+		if err := p.PollNow(context.Background(), d.ID); err != nil {
+			t.Fatal(err)
+		}
+		if transport.closes != 0 {
+			t.Fatal("SSH closed between polls")
+		}
+	}
+	p.Stop()
+	if transport.closes != 1 {
+		t.Fatalf("shutdown closed transport %d times", transport.closes)
+	}
+}
